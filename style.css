@@ -2763,7 +2763,7 @@ body.folha-aberta{ overflow:hidden; }
 .dlg-sim{ background:linear-gradient(135deg,#EF5350,#C62828); color:#fff; box-shadow:0 5px 12px rgba(198,40,40,.35); }
 /* Primeiro acesso: botão na tela de login quando a equipe está vazia */
 .login-primeiro{ margin-top:12px; }
-.login-primeiro .btn-sec{ background:rgba(255,255,255,.16); color:#fff; border-color:rgba(255,255,255,.5); }
+.login-primeiro .btn-sec{ background:#E8EEF7; color:var(--azul); border-color:transparent; }
 .login-vazio b{ color:var(--texto); }
 
 /* Janela com campo para digitar (pedirValor: nome e senha do primeiro líder) */
