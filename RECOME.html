@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1565C0">
+<meta name="robots" content="noindex, nofollow">
+<title>Recomeçar com outro cliente</title>
+</head>
+<body style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;margin:0;padding:28px 20px;background:#F5F7FB;color:#263238">
+
+<div style="max-width:440px;margin:0 auto;background:#fff;border-radius:18px;padding:22px 20px;box-shadow:0 8px 24px rgba(0,0,0,.10)">
+    <h1 style="font-size:19px;margin:0 0 8px">Recomeçar com outro cliente</h1>
+    <p style="font-size:14px;line-height:1.5;color:#455A64;margin:0 0 16px">
+        Esta página apaga <b>deste aparelho</b> as OS, a equipe, os avisos, o estoque, as compras e o calendário,
+        e marca o banco novo do Supabase como vazio. <b>O banco do cliente antigo não é afetado.</b>
+    </p>
+
+    <h2 style="font-size:14px;margin:0 0 6px">Antes de continuar, confirme:</h2>
+    <ul style="font-size:13.5px;line-height:1.6;color:#455A64;margin:0 0 16px;padding-left:20px">
+        <li>Você já informou o banco novo em <b>Perfil &gt; Dados &gt; Trocar o banco de dados</b> (ou trocou o <b>SB_URL</b> e o <b>SB_KEY</b> no <b>supabase.js</b>).</li>
+        <li>Você já rodou o <b>supabase.sql</b> nesse projeto novo (tabelas, permissões e bucket "fotos").</li>
+        <li>Se quiser guardar o histórico do cliente antigo, já exportou um backup.</li>
+    </ul>
+
+    <p style="font-size:13px;color:#455A64;margin:0 0 6px">Banco configurado neste aparelho:</p>
+    <p id="banco" style="font-size:13px;font-weight:bold;word-break:break-all;margin:0 0 16px;padding:10px 12px;background:#ECEFF1;border-radius:10px">—</p>
+
+    <button id="bApagar" style="width:100%;padding:14px;font-size:15px;font-weight:bold;border:none;border-radius:12px;background:#C62828;color:#fff;cursor:pointer">
+        Apagar os dados deste aparelho
+    </button>
+    <p id="aviso" style="font-size:12.5px;color:#78909C;line-height:1.5;margin:12px 0 0">
+        Vai apagar e recarregar a página. Depois, use esta mesma página de novo: o segundo botão aparece
+        quando ela perceber que o banco novo já está vazio.
+    </p>
+
+    <button id="bPronto" style="display:none;width:100%;padding:14px;font-size:15px;font-weight:bold;border:none;border-radius:12px;background:#1565C0;color:#fff;cursor:pointer;margin-top:10px">
+        Pronto: abrir o app limpo
+    </button>
+</div>
+
+<p style="max-width:440px;margin:16px auto 0;font-size:12px;color:#90A4AE;line-height:1.5;text-align:center">
+    Depois de usar, apague esta página do site. Ela não faz parte do aplicativo.
+</p>
+
+<script>
+/* ==========================================
+   PÁGINA DE USO ÚNICO: preparar o app para um cliente novo.
+   1) Apaga tudo o que está guardado neste aparelho (IndexedDB + localStorage),
+      inclusive os dados de exemplo, e liga o modo limpo (mc_limpo = 1).
+   2) Abre o app numa aba para ele criar a conexão com o banco novo.
+   3) Volta aqui e marca o banco novo como vazio (sbSnap via IndexedDB), para o
+      app não tentar reenviar a equipe antiga por cima do banco novo.
+   Sem essa marca, o app abriria com os dados de exemplo e os subiria.
+========================================= */
+var BANCO = "manutencao";
+var aviso = document.getElementById("aviso");
+var bApagar = document.getElementById("bApagar");
+var bPronto = document.getElementById("bPronto");
+
+function abrirDB() {
+    return new Promise(function (res) {
+        try {
+            if (!window.indexedDB) { res(null); return; }
+            var r = indexedDB.open(BANCO, 1);
+            r.onupgradeneeded = function () {
+                try { r.result.createObjectStore("kv"); } catch (e) {}
+            };
+            r.onsuccess = function () { res(r.result); };
+            r.onerror = function () { res(null); };
+            r.onblocked = function () { res(null); };
+        } catch (e) { res(null); }
+    });
+}
+
+function apagarTudo(db) {
+    return new Promise(function (res) {
+        if (!db) { res(); return; }
+        try {
+            var tx = db.transaction("kv", "readwrite");
+            tx.objectStore("kv").clear();
+            tx.oncomplete = function () { res(); };
+            tx.onerror = function () { res(); };
+        } catch (e) { res(); }
+    });
+}
+
+function lerChave(db, k) {
+    return new Promise(function (res) {
+        if (!db) { res(undefined); return; }
+        try {
+            var q = db.transaction("kv").objectStore("kv").get(k);
+            q.onsuccess = function () { res(q.result); };
+            q.onerror = function () { res(undefined); };
+        } catch (e) { res(undefined); }
+    });
+}
+
+function gravarChave(db, k, v) {
+    return new Promise(function (res) {
+        if (!db) { res(false); return; }
+        try {
+            var tx = db.transaction("kv", "readwrite");
+            tx.objectStore("kv").put(v, k);
+            tx.oncomplete = function () { res(true); };
+            tx.onerror = function () { res(false); };
+        } catch (e) { res(false); }
+    });
+}
+
+// Retrato vazio do banco: o app trata como "servidor sem nada" e não reenvia
+// nada do aparelho para cima.
+function retratoVazio() {
+    return {
+        ordens: {}, usuarios: {}, eventos: {}, avisos: {},
+        estoque: {}, compras: {},
+        config: { setores: JSON.stringify(["Produção", "Elétrica", "Mecânica", "Utilidades", "Logística", "Outro"]), empresa: null }
+    };
+}
+
+var CAMPOS = ["ordens", "usuarios", "setores", "eventos", "avisos", "empresa", "estoque", "compras", "sbSnap"];
+
+bApagar.addEventListener("click", function () {
+    if (!confirm("Apagar as OS, a equipe e o resto dos dados DESTE APARELHO?\n\nEssa ação não pode ser desfeita.")) return;
+    bApagar.disabled = true;
+    aviso.textContent = "Apagando...";
+
+    abrirDB().then(function (db) {
+        return apagarTudo(db).then(function () { return db; });
+    }).then(function (db) {
+        ["manutencao", "mc_sessao", "mc_versao_lida", "mc_versao_rodando"].forEach(function (k) {
+            try { localStorage.removeItem(k); } catch (e) {}
+        });
+        try {
+            Object.keys(localStorage).forEach(function (k) {
+                if (/^(mc_lidos_|mc_disp_|mc_n_|mc_)/.test(k)) localStorage.removeItem(k);
+            });
+        } catch (e) {}
+        try { localStorage.setItem("mc_limpo", "1"); } catch (e) {}
+        // abre o app uma vez para ele criar a conexão com o banco novo (mesma aba)
+        location.replace("./?recome=1");
+    });
+});
+
+bPronto.addEventListener("click", function () {
+    bPronto.disabled = true;
+    aviso.textContent = "Preparando...";
+    abrirDB().then(function (db) {
+        return lerChave(db, "empresa").then(function (emp) {
+            emp = (emp && typeof emp === "object") ? emp : {};
+            emp.sai = 1;                       // modo limpo: o app não recria as OS de exemplo
+            // a equipe já foi limpa no passo 1; se o app tiver criado algo, some aqui também
+            var seq = [["empresa", emp], ["sbSnap", retratoVazio()], ["usuarios", []], ["ordens", []]];
+            return seq.reduce(function (p, par) {
+                return p.then(function () { return gravarChave(db, par[0], par[1]); });
+            }, Promise.resolve());
+        });
+    }).then(function () {
+        try { localStorage.setItem("mc_limpo", "1"); } catch (e) {}
+        location.replace("./");
+    });
+});
+
+// Já usou o passo 1? Mostra o passo 2 na hora.
+(function () {
+    // Mostra para qual banco o app está apontando (escolhido no app ou no supabase.js)
+    try {
+        var b = document.getElementById("banco");
+        var salvo = null;
+        try { salvo = JSON.parse(localStorage.getItem("mc_banco") || "null"); } catch (e) {}
+        var url = (salvo && salvo.url) || "https://llmwmqmkqhwjvilkpseq.supabase.co (do arquivo supabase.js)";
+        b.textContent = url;
+    } catch (e) {}
+
+    var feito = false;
+    try { feito = localStorage.getItem("mc_limpo") === "1"; } catch (e) {}
+    if (feito) {
+        bPronto.style.display = "block";
+        aviso.innerHTML = "Os dados deste aparelho já foram apagados. Se o app novo já abriu, " +
+            "toque no botão abaixo para terminar.";
+    }
+})();
+</script>
+</body>
+</html>
