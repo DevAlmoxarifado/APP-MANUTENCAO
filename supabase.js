@@ -9,8 +9,8 @@
      banco poderia receber dados velhos por cima dos de outro aparelho.
    - Se um envio falhar no meio, o que já subiu fica marcado como enviado.
 ========================================== */
-var SB_URL = "https://llmwmqmkqhwjvilkpseq.supabase.co";
-var SB_KEY = "sb_publishable_7wXP-xiLJJ2H12qD6YN0WQ_keb0PneE";
+var SB_URL = "https://cdlxrucwybjgnrqmfdvf.supabase.co";
+var SB_KEY = "sb_publishable_tzVvSpi0c43fvZfm8InA-Q_27GR-cgZ";
 var SB_BUCKET = "fotos";
 var SB_VERSAO = 7;   // sobe quando este arquivo mudar (aparece em Dados e backup)
 
