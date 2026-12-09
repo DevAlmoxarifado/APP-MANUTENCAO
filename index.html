@@ -28,8 +28,7 @@
     <div class="login-wrap">
 
         <div class="login-marca">
-            <!-- 7 toques no logo abrem o Portão do DEV (pede o código) -->
-            <div class="login-logo" id="loginLogo" onclick="devToqueLogin()"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+            <div class="login-logo" id="loginLogo"><i class="fa-solid fa-screwdriver-wrench"></i></div>
             <h1 id="loginEmpresa">Controle de Manutenção</h1>
             <p>Ordens de serviço</p>
         </div>
@@ -61,6 +60,9 @@
             <div class="login-erro" id="loginErro">Senha incorreta. Tente novamente.</div>
             <button class="btn-pri cheio" onclick="entrar()"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
         </div>
+
+        <!-- Acesso do DEV (sempre visível; pede o código do DEV) -->
+        <button type="button" class="login-dev" onclick="abrirPortaoDev()"><i class="fa-solid fa-code"></i> Acesso do DEV</button>
 
     </div>
 </div>

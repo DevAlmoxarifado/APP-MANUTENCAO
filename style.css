@@ -2729,7 +2729,7 @@ body.folha-aberta{ overflow:hidden; }
    Janela de confirmação (excluir / remover)
 ========================================== */
 .dlg-fundo{
-    position:fixed; inset:0; z-index:10500;
+    position:fixed; inset:0; z-index:5000;
     display:flex; align-items:center; justify-content:center; padding:24px;
     background:rgba(13,27,42,0); backdrop-filter:blur(0);
     transition:background .2s ease, backdrop-filter .2s ease;
@@ -3081,3 +3081,14 @@ body.folha-aberta{ overflow:hidden; }
 
 /* Ranking: perda de pontos por atraso */
 .rk-pen{ color:#D32F2F; font-weight:bold; }
+
+
+/* Botão "Acesso do DEV" na tela de login (substitui os 7 toques no logo) */
+.login-dev{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    margin:22px auto 0; padding:10px 16px;
+    background:transparent; color:#fff; opacity:.85;
+    border:1px dashed rgba(255,255,255,.6); border-radius:12px;
+    font-size:13.5px; cursor:pointer;
+}
+.login-dev:active{ opacity:1; }
