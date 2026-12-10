@@ -76,7 +76,7 @@ Roda como site/PWA instalável e sincroniza pelo Supabase.
 - Em telas estreitas o topo fica apertado: o `.topo-textos` tem `flex:1` e espremia
   os botões. Por isso nada de ícone extra no meio — só o sino (42x42) e o avatar.
 - Ao publicar mudanças em `supabase.js` (ou em qualquer arquivo em cache), subir
-  `VERSAO` no `sw.js` (atual: v39), senão o app instalado continua com o arquivo antigo.
+  `VERSAO` no `sw.js` (atual: v45), senão o app instalado continua com o arquivo antigo.
 
 ## Trocar o banco de dados pelo próprio app (v34)
 
@@ -114,6 +114,19 @@ Roda como site/PWA instalável e sincroniza pelo Supabase.
 - Com a equipe vazia, a tela de login mostra **"Bem-vindo! A equipe ainda não foi
   cadastrada"** e o botão **Criar o primeiro líder** (`primeiroAcesso`, usa a janela
   `pedirValor` com campo de digitação: nome e senha de 4 números).
+- **A janela `pedirValor`/`pedirConfirmacao` (`#dlgConf`) tem `z-index: 10001`**
+  (era 5000). Com 5000 ela abria **atrás** da tela de licença (`#licBloqueio`, 9999)
+  e do login por cima dela (10000): no app bloqueado, "Criar o primeiro líder"
+  parecia não fazer nada (o botão só respondia ao Enter, que ia para o campo
+  escondido).
+- `pedirValor` **não fecha mais a janela antes** de chamar o `ok(v)`; quem fecha é o
+  próprio `ok` (com `fecharDlg()`), depois de validar. Assim o erro aparece na
+  janela (`.dlg-erro-primeiro`, campo `.invalido`) — o `toast` fica atrás da tela de
+  bloqueio — e o botão de confirmar não fica morto quando a validação falha.
+  Quem usa `pedirValor` (primeiro líder, código do DEV, conta DEV, licença) chama
+  `fecharDlg()` no caminho de sucesso.
+- Ao criar o primeiro líder, `localStorage.mc_limpo` é removido: sem isso o app
+  voltava com a equipe vazia ao reabrir e pedia o primeiro líder de novo.
 
 
 - Projeto: `llmwmqmkqhwjvilkpseq`. Tabelas `ordens`, `usuarios`, `eventos`,
@@ -296,17 +309,53 @@ Roda como site/PWA instalável e sincroniza pelo Supabase.
 - **O líder perdeu o "Dados e backup"** (pedido do usuário): o cartão do perfil agora
   é `.so-dev`; a tela `p-dados` mostra banco, recomeço, backup e zera-conquistas só
   para o DEV. A parte "Conexão com o banco" continua para todos.
-- **Contas DEV só nascem pelo Portão do DEV**: 7 toques no logo do login
-  (`#loginLogo onclick="devToqueLogin()"`, janela de 2,5 s entre toques) pedem o
-  código (`pedirValor`), e depois `abrirModoDev()` oferece entrar como DEV, criar
-  conta DEV ou abrir a troca de banco. `PAPEIS` (editor de perfil) e `#eqPapel`
+- **Contas DEV só nascem pelo Portão do DEV**: **20 toques no logo do login**
+  (`#loginLogo onclick="devToqueLogin()"`, até 2,5 s entre toques; aos 15 aparece o
+  aviso "Faltam 5 toques") pedem o código (`pedirValor`), e depois `abrirModoDev()`
+  oferece entrar como DEV, criar conta DEV ou abrir a troca de banco. O botão
+  "Acesso do DEV" (`#btnDevLogin`) existe no HTML mas fica `display:none`
+  (pedido do usuário). `PAPEIS` (editor de perfil) e `#eqPapel`
   (cadastro) **não têm** a opção DEV; `addTecnico`, `salvarEditor` e `removerTecnico`
   recusam mexer em conta DEV quando quem age não é DEV.
-- **Código do DEV**: `CODIGO_DEV` (de fábrica `MANUT-DEV-2026`) só vale quando não há
-  código guardado. O código real fica em `empresa.dev.codigo` (tabela `config`, vale
-  em todos os aparelhos) e em `localStorage "mc_dev_codigo"` (deste aparelho).
-  `devCodigoConfere()` ignora maiúsculas/espaços; `devSelo()` mostra um resumo (C#####)
-  sem revelar o código. Troca em Ferramentas DEV > `devTrocarCodigo()` (8+ caracteres).
+- `abrirPortaoDev()` **sempre** usa a janela `pedirValor` (camada 10001). Com a
+  licença vencida ele não chama mais `devPortaoBloqueio()`: era outra tela, e o
+  formulário dela confundia quem só queria digitar o código.
+- `devPortaoGuardarCodigo()` marca `devPortaoOk = true` (só nesta abertura do app).
+  `devCriarConta` aceita `devCodigoGuardado || devPortaoOk || ehDev()`: antes, com o
+  código de fábrica (que não é gravado, para não "queimar" o código), "Criar a
+  primeira conta DEV" respondia **"Confirme o código do DEV primeiro"** logo depois
+  de a pessoa ter confirmado.
+- **A folha (`#sheet`) e a camada escura (`#overlay`) ficam em 10003/10002**, na frente
+  do login (3000), do login sobre a licença (9998) e atrás só das janelas do app
+  (`#dlgConf` = 10001... conferir). Motivo: o Portão do DEV abre a folha com a tela de
+  login ainda à vista; em 1000/1001 ela nascia atrás do login, e em 3001/3002 ficava
+  atrás do `.login.por-cima` (licença vencida) e não aceitava toque.
+- **Senha do DEV**: `CODIGO_DEV` = **`@NDrew7x4c6`** (pedido do usuário: a mesma em
+  todos os apps que ele vende). Ela vale sempre depois de conferida em
+  `devCodigoConfere()` — a comparação é na ordem: senha padrão → código do banco
+  (`empresa.dev.codigo`) → código deste aparelho (`localStorage "mc_dev_codigo"`).
+  Assim, um código trocado por um cliente antigo num app antigo **não tranca o DEV
+  fora** depois de atualizar. O código real fica em `empresa.dev.codigo` (tabela
+  `config`, vale em todos os aparelhos) e em `localStorage "mc_dev_codigo"` (deste
+  aparelho). `devSelo()` mostra um resumo (C#####) sem revelar a senha.
+  Troca em Ferramentas DEV > `devTrocarCodigo()` (8+ caracteres).
+- **Conta DEV oculta da equipe**: `papel === "dev"` não aparece na lista de usuários do
+  login (`renderLogin`), não aparece na tela Equipe para quem não é DEV (`renderEquipe`),
+  `selecionarLogin` e `abrirEditor` recusam a conta DEV fora do Portão, e o Perfil >
+  Equipe só mostra `· DEV (oculto)` para o próprio DEV. O botão "Criar o primeiro líder"
+  na tela de login só some quando existe alguém que **não** é DEV
+  (`usuarios.some(u => u.papel !== "dev")`): antes, um banco só com a conta DEV ficava
+  sem lista e sem botão (tela morta).
+- **Criar conta DEV pelo Portão já entra no app** (`devCriarConta` → `iniciarSessao`):
+  antes chamava `devEntrarComo()`, que pedia a senha de 4 números outra vez — e o aviso
+  de erro ficava atrás da janela, parecendo que o botão não fazia nada.
+- **Ordem das camadas (z-index)**: `#licBloqueio` 9999 · `.login` 3000 ·
+  `.login.por-cima` 9998 · `#overlay` 10002 · `#sheet` 10003 · `#dlgConf` 10004. A folha
+  tem de ficar na frente do login sobre a licença, e a janela na frente da folha.
+- **Senha do DEV**: o Portão pede "Senha do DEV" e a senha errada aparece dentro da
+  janela (`avisoDev()`), porque o toast fica atrás da tela de bloqueio da licença.
+  `devTrocarCodigo` continua existindo para trocar a senha do cliente, mas a senha
+  padrão sempre vale (ver acima).
 - **Trocas de banco/backup/recomeço** pedem `soDev()`; quem abre pelo Portão entra
   com `devBancoAberto` e ganha essas telas sem estar logado.
 - Abrir a janela "Ferramentas DEV" (`abrirDevFerramentas`): banco, código, contas DEV,

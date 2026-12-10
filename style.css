@@ -567,7 +567,10 @@ a{ cursor:pointer; }
     opacity:0;
     pointer-events:none;
     transition:.25s;
-    z-index:1000;
+    /* 10002/10003: a folha precisa ficar na frente da tela de login (3000) e do
+       login sobre a licença (9998), porque o Portão do DEV abre a folha com o
+       login ainda à vista. */
+    z-index:10002;
 }
 
 .overlay.on{ opacity:1; pointer-events:auto; }
@@ -582,7 +585,7 @@ a{ cursor:pointer; }
     padding:10px 18px 24px;
     transform:translateY(105%);
     transition:transform .3s ease;
-    z-index:1001;
+    z-index:10003;
 }
 
 .sheet.on{ transform:none; }
@@ -805,7 +808,10 @@ body.lic-bloqueada #login.on{ display:block !important; z-index:10000 !important
 }
 
 .login.on{ display:block; }
-.login.por-cima{ display:block; z-index:10000; }
+/* 9998: o login por cima da licença fica ATRÁS das janelas do app (10001) e da
+   folha (hoje 10002). Antes, com o app vencido, o Portão do DEV abria a folha e ela
+   ficava escondida atrás do login: parecia que o clique não fazia nada. */
+.login.por-cima{ display:block; z-index:9998; }
 
 .login-wrap{ max-width:420px; margin:0 auto; }
 
@@ -2729,7 +2735,11 @@ body.folha-aberta{ overflow:hidden; }
    Janela de confirmação (excluir / remover)
 ========================================== */
 .dlg-fundo{
-    position:fixed; inset:0; z-index:5000;
+    /* 10004: fica na frente de TUDO: tela de licença (#licBloqueio = 9999), login
+       (3000), login sobre a licença (9998), camada escura (10002) e folha (10003).
+       Com 5000 a janela abria ATRÁS da tela de bloqueio e o botão "Criar o primeiro
+       líder" parecia não fazer nada; com 10001 ficava atrás da folha do Portão. */
+    position:fixed; inset:0; z-index:10004;
     display:flex; align-items:center; justify-content:center; padding:24px;
     background:rgba(13,27,42,0); backdrop-filter:blur(0);
     transition:background .2s ease, backdrop-filter .2s ease;
@@ -2779,6 +2789,12 @@ body.folha-aberta{ overflow:hidden; }
     background:#F7F9FC;
 }
 .dlg-campo:focus{ outline:none; border-color:#1565C0; background:#fff; }
+/* Aviso de campo vazio/errado na janela do primeiro acesso (pedirValor) */
+.dlg-campo.invalido{ border-color:var(--vermelho); background:#FEF3F2; }
+.dlg-erro-primeiro{
+    color:var(--vermelho); font-size:13px; font-weight:bold;
+    margin:-8px 0 14px; text-align:center;
+}
 .dlg.azul .dlg-sim{ background:linear-gradient(135deg,#42A5F5,#1565C0); box-shadow:0 5px 12px rgba(21,101,192,.35); }
 .dlg.info .dlg-sim{ background:linear-gradient(135deg,#42A5F5,#1565C0); box-shadow:0 5px 12px rgba(21,101,192,.35); }
 .dlg.info .dlg-ic{ background:linear-gradient(135deg,#42A5F5,#1565C0); box-shadow:0 0 0 8px #E3F2FD, 0 8px 18px rgba(21,101,192,.35); }
@@ -3083,7 +3099,8 @@ body.folha-aberta{ overflow:hidden; }
 .rk-pen{ color:#D32F2F; font-weight:bold; }
 
 
-/* Botão "Acesso do DEV" na tela de login (substitui os 7 toques no logo) */
+/* Botão "Acesso do DEV" na tela de login — hoje ESCONDIDO (display:none no HTML):
+   o Portão do DEV abre com 20 toques no logo da empresa. */
 .login-dev{
     display:flex; align-items:center; justify-content:center; gap:8px;
     margin:22px auto 0; padding:10px 16px;

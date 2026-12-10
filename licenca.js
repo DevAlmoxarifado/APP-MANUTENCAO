@@ -369,6 +369,7 @@ function licPedirCodigo() {
     }, function (v) {
         var r = licAtivar(v);
         if (!r.ok) { toast(r.motivo || "Código inválido"); return; }
+        fecharDlg();
         fecharOS();
         licConferir();
         // Licença nova: entra normal (o cliente já está logado, ou volta ao login)

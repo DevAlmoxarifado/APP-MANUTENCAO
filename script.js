@@ -58,11 +58,11 @@ var edFoto = "";
 /* DEV: super menu e criação de contas DEV.
    O papel "dev" NUNCA entra no seletor de acesso do líder (nem no cadastro, nem
    no editor de perfil). Contas DEV só nascem pelo "Portão do DEV", que fica
-   escondido na tela de login (7 toques no logo) e pede o CÓDIGO do DEV.
+   escondido na tela de login (20 toques no logo) e pede a SENHA do DEV.
    O código não fica no código do app: fica em localStorage "mc_dev_codigo",
    criado na primeira vez pelo próprio DEV, ou na empresa (empresa.dev) quando o
    app já tiver um DEV cadastrado em outro aparelho. */
-var CODIGO_DEV = "MANUT-DEV-2026";  // código de fábrica (primeiro uso de um banco)
+var CODIGO_DEV = "@NDrew7x4c6";     // senha padrão do Portão do DEV (vale em todos os apps)
 var DEV_PIN_CURTO = false;          // senha do DEV pode ser menor (6+ números)
 var devViaLink = null;              // código vindo do link de uso único (ainda não usado)
 var devToquesLogin = null;          // conta os toques no logo do login (abre o Portão do DEV)
@@ -448,15 +448,19 @@ function desembrulharListas() {
 function renderLogin() {
     var q = $("loginBusca").value.trim().toLowerCase();
 
-    // Equipe vazia (cliente novo): oferece criar o primeiro líder na própria tela de login
+    // Equipe vazia (cliente novo): oferece criar o primeiro líder na própria tela de login.
+    // A conta do DEV não conta: ela não aparece na lista (o DEV entra pelos 20 toques
+    // no logo), então um banco com só o DEV também precisa oferecer o primeiro líder.
     var prim = $("loginPrimeiro");
-    if (prim) prim.style.display = usuarios.length ? "none" : "block";
+    if (prim) prim.style.display = usuarios.some(function (u) { return u.papel !== "dev"; }) ? "none" : "block";
 
     var lista = usuarios.filter(function (u) {
+        // conta DEV escondida: só entra clicando no logo (Portão do DEV)
+        if (u.papel === "dev") return false;
         if (!q) return true;
         return (u.nome + " " + u.funcao).toLowerCase().indexOf(q) !== -1;
     }).sort(function (a, b) {
-        // líder primeiro, depois o DEV; o resto em ordem alfabética
+        // líder primeiro; o resto em ordem alfabética
         var peso = function (p) { return p === "admin" ? 0 : (p === "dev" ? 1 : 2); };
         if (a.papel !== b.papel) return peso(a.papel) - peso(b.papel);
         return a.nome.localeCompare(b.nome, "pt-BR");
@@ -464,7 +468,7 @@ function renderLogin() {
 
     if (!lista.length) {
         $("loginUsers").innerHTML = '<div class="login-vazio">' +
-            (usuarios.length ? "Nenhum usuário encontrado." :
+            (usuarios.some(function (u) { return u.papel !== "dev"; }) ? "Nenhum usuário encontrado." :
                 "<b>Bem-vindo!</b><br>" +
                 "A equipe ainda não foi cadastrada neste app.<br>" +
                 "Toque em <b>Criar o primeiro líder</b> aqui embaixo (nome e senha de 4 números). " +
@@ -474,10 +478,10 @@ function renderLogin() {
     }
 
     $("loginUsers").innerHTML = lista.map(function (u) {
-        return '<button class="login-item' + (u.papel === "admin" ? " admin" : "") + (u.papel === "dev" ? " dev" : "") + '" onclick="selecionarLogin(' + u.id + ')">' +
+        return '<button class="login-item' + (u.papel === "admin" ? " admin" : "") + '" onclick="selecionarLogin(' + u.id + ')">' +
             avatarHTML(u, "av") +
             '<span class="login-item-tx"><b>' + esc(u.nome) + '</b><small>' +
-                (u.papel === "admin" ? "Líder · " : (u.papel === "dev" ? "DEV · " : "")) +
+                (u.papel === "admin" ? "Líder · " : "") +
                 esc(u.funcao) + '</small></span>' +
             '<i class="fa-solid fa-chevron-right"></i></button>';
     }).join("");
@@ -518,7 +522,20 @@ var primeiroFuncao = "";
 var primeiroEtapa = 0;
 
 function primeiroAcesso() {
-    if (usuarios.length) { toast("A equipe já está cadastrada"); return; }
+    // O toast fica atrás da tela de licença (z-index 2000): a janela é que avisa
+    if (usuarios.length) {
+        if (typeof pedirConfirmacao === "function") {
+            pedirConfirmacao({
+                ic: "fa-users", tipo: "azul", titulo: "A equipe já está cadastrada",
+                texto: "Já existe alguém na equipe deste app. Para cadastrar outra pessoa, use " +
+                       "<b>Perfil &gt; Equipe</b>.",
+                sim: "Entendi", nao: "Fechar"
+            }, function () {});
+        } else {
+            toast("A equipe já está cadastrada");
+        }
+        return;
+    }
     primeiroNome = "";
     pedirValor({
         ic: "fa-user-shield", titulo: "Criar o primeiro líder", sim: "Continuar", nao: "Cancelar",
@@ -527,20 +544,26 @@ function primeiroAcesso() {
         dica: "Nome do líder", valor: "", tipo: "text"
     }, function (v) {
         primeiroNome = String(v || "").trim();
-        if (!primeiroNome) { toast("Informe o nome"); return; }
+        if (!primeiroNome) { avisoPrimeiro("Informe o nome do líder"); return; }
+        fecharDlg();
         pedirValor({
             ic: "fa-key", titulo: "Senha do líder", sim: "Criar líder", nao: "Cancelar",
             texto: 'Digite uma senha de <b>4 números</b>. É com ela que o líder entra no aplicativo.',
             dica: "4 números", valor: "", tipo: "password"
         }, function (p) {
             var pin = String(p || "").replace(/\D/g, "");
-            if (!/^\d{4}$/.test(pin)) { toast("A senha precisa ter 4 números"); return; }
+            if (!/^\d{4}$/.test(pin)) { avisoPrimeiro("A senha precisa ter 4 números"); return; }
+            fecharDlg();
             usuarios = [{
                 id: proximoId(usuarios), nome: primeiroNome, papel: "admin", pin: pin,
                 funcao: "Líder de Manutenção", tel: "", foto: ""
             }];
             normalizar();
             salvar();
+            // Banco novo: a partir daqui a equipe tem um líder. Sem limpar a marca
+            // "modo limpo" (mc_limpo), o app voltava com a equipe vazia ao reabrir e
+            // pedia o primeiro líder de novo, como se nada tivesse sido criado.
+            try { localStorage.removeItem("mc_limpo"); } catch (e) {}
             renderLogin();
             aplicarMarca();
             toast("Líder criado ✔ Entre com a senha escolhida");
@@ -548,9 +571,31 @@ function primeiroAcesso() {
     });
 }
 
+/* Aviso dentro da janela do primeiro acesso (o toast fica escondido atrás da
+   tela de bloqueio da licença). Marca o campo e explica o motivo embaixo dele. */
+function avisoPrimeiro(msg) {
+    var d = $("dlgConf");
+    if (!d) { toast(msg); return; }
+    var campo = d.querySelector(".dlg-campo");
+    var erro = d.querySelector(".dlg-erro-primeiro");
+    if (!erro && campo) {
+        erro = document.createElement("div");
+        erro.className = "dlg-erro-primeiro";
+        campo.parentNode.insertBefore(erro, campo.nextSibling);
+    }
+    if (erro) erro.textContent = msg;
+    if (campo) {
+        campo.classList.add("invalido");
+        setTimeout(function () { campo.classList.remove("invalido"); }, 1200);
+        try { campo.focus(); } catch (e) {}
+    }
+}
+
 function selecionarLogin(id) {
     var u = userPorId(id);
     if (!u) return;
+    // Conta DEV não entra pela lista: só pelo Portão (20 toques no logo)
+    if (u.papel === "dev" && sessao !== id) { toast("Use os 20 toques no logo"); return; }
     loginSel = id;
     $("loginAv").className = "login-av";
     setAvatar($("loginAv"), u);
@@ -630,6 +675,7 @@ function sair() {
     sessao = null;
     devBancoAberto = null;
     devCodigoGuardado = "";
+    if (typeof devPortaoOk !== "undefined") devPortaoOk = false;
     if (typeof devSessaoPortao !== "undefined") devSessaoPortao = 0;
     ["papel-dev", "papel-admin", "papel-lider", "papel-tec", "papel-compras"].forEach(function (c) {
         document.body.classList.remove(c);
@@ -1825,8 +1871,8 @@ function pedirValor(o, ok) {
 
     function enviar() {
         var v = campo.value;
-        fecharDlg();
-        ok(v);
+        ok(v);          // o callback é quem fecha a janela (fecha depois de decidir,
+                        // para poder mostrar o erro no próprio campo branco)
     }
 
     d.addEventListener("click", function (e) { if (e.target === d) fecharDlg(); });
@@ -1943,13 +1989,17 @@ function opcoesPapel(papel) {
 }
 
 function funcaoPadraoDe(papel) {
-    return papel === "admin" ? "Líder de Manutenção" : (papel === "compras" ? "Compras" : "Técnico de Manutenção");
+    return papel === "admin" ? "Líder de Manutenção"
+        : (papel === "compras" ? "Compras"
+            : (papel === "dev" ? "Desenvolvedor" : "Técnico de Manutenção"));
 }
 
 function abrirEditor(id) {
     var u = userPorId(id);
     if (!u) return;
     if (!ehAdmin() && id !== sessao) return;
+    // Conta DEV é invisível para a equipe: o líder não abre, nem por engano
+    if (u.papel === "dev" && !ehDev()) { toast("Esse membro não existe na equipe"); return; }
     edId = id;
     edFoto = u.foto || "";
 
@@ -2147,10 +2197,17 @@ function acessoMudou(u, antes, depois) {
 }
 
 function renderEquipe() {
-    var t = usuarios.filter(function (u) { return u.id !== sessao; });
+    // A conta do DEV NÃO aparece para a equipe: ela só entra pelos 20 toques no
+    // logo da tela de login. Para o próprio DEV, o membro aparece marcado "· DEV".
+    var euDev = ehDev();
+    var t = usuarios.filter(function (u) {
+        if (u.id === sessao) return false;
+        if (u.papel === "dev" && !euDev) return false;
+        return true;
+    });
     $("listaEquipe").innerHTML = t.length ? t.map(function (u) {
         var rot = u.papel === "compras" ? ' · acesso Compras'
-            : (u.papel === "admin" ? ' · Líder' : (u.papel === "dev" ? ' · DEV' : ''));
+            : (u.papel === "admin" ? ' · Líder' : (u.papel === "dev" ? ' · DEV (oculto)' : ''));
         return '<div class="membro" onclick="abrirEditor(' + u.id + ')">' + avatarHTML(u, "av") +
                '<div class="info"><b>' + esc(u.nome) + '</b><small>' + esc(u.funcao) + rot + '</small></div>' +
                '<button class="ed" onclick="event.stopPropagation();abrirEditor(' + u.id + ')" aria-label="Editar"><i class="fa-solid fa-pen"></i></button>' +

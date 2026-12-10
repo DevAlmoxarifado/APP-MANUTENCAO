@@ -8,7 +8,7 @@
    - O líder NUNCA cria conta DEV: o seletor "Acesso" da tela Equipe e do editor
      de perfil não tem a opção DEV, e a função addTecnico/salvarEditor recusa.
    - Conta DEV só nasce pelo "Portão do DEV", escondido na tela de login
-     (7 toques no logo da empresa), com o código do DEV.
+     (20 toques no logo da empresa), com o código do DEV.
    - O código não fica escrito no app: fica em localStorage "mc_dev_codigo"
      (deste aparelho). Se o banco já tiver um DEV cadastrado, o código guardado
      na empresa (empresa.dev) vale em qualquer aparelho.
@@ -50,53 +50,89 @@ function devExisteConta() {
 function devCodigoConfere(txt) {
     var t = normalizarCodigoDev(txt);
     if (!t) return false;
+    // 1) a senha padrão do DEV vale em todos os apps que ele vende. Fica ANTES do
+    //    código guardado de propósito: um código trocado antigo neste banco não
+    //    pode trancar o DEV fora depois de uma atualização.
+    if (t === normalizarCodigoDev(CODIGO_DEV)) return true;
     var guardado = normalizarCodigoDev(devCodigoAtual());
     if (guardado) return t === guardado;
-    // nenhum código definido ainda (banco novo e ninguém trocou): vale o de fábrica
-    return t === normalizarCodigoDev(CODIGO_DEV);
+    return false;
 }
 
 function normalizarCodigoDev(t) {
     return String(t == null ? "" : t).replace(/\s+/g, "").toUpperCase();
 }
 
-// Troca o código (só o DEV logado). Guarda na empresa (vale em todos os aparelhos)
-// e neste aparelho.
+// Troca a senha (só o DEV logado). Guarda na empresa (vale em todos os aparelhos)
+// e neste aparelho. A senha padrão (CODIGO_DEV) continua valendo sempre.
 function devTrocarCodigo() {
-    if (!ehDev()) { toast("Só o DEV pode trocar o código"); return; }
+    if (!ehDev()) { toast("Só o DEV pode trocar a senha"); return; }
     pedirValor({
-        ic: "fa-key", titulo: "Código do DEV",
-        sim: "Trocar código", nao: "Cancelar",
-        texto: 'O código é pedido quando alguém precisa abrir o <b>Portão do DEV</b> ' +
-               '(7 toques no logo da tela de login). Use 8 caracteres ou mais. ' +
-               'Ele fica guardado no banco e vale em todos os aparelhos.',
-        dica: "Novo código", valor: "", tipo: "text"
+        ic: "fa-key", titulo: "Senha do DEV",
+        sim: "Trocar senha", nao: "Cancelar",
+        texto: 'A senha é pedida quando alguém abre o <b>Portão do DEV</b> ' +
+               '(20 toques no logo da tela de login). Use 8 caracteres ou mais. ' +
+               'Ela fica guardada no banco e vale em todos os aparelhos.' +
+               '<br><br><small>A senha padrão do aplicativo continua funcionando.</small>',
+        dica: "Nova senha", valor: "", tipo: "text"
     }, function (v) {
         var novo = normalizarCodigoDev(v);
-        if (novo.length < 8) { toast("Use um código com 8 caracteres ou mais"); return; }
+        if (novo.length < 8) { toast("Use uma senha com 8 caracteres ou mais"); return; }
+        fecharDlg();
         if (!empresa.dev || typeof empresa.dev !== "object") empresa.dev = {};
         empresa.dev.codigo = novo;
         empresa.dev.em = Date.now();
         try { localStorage.setItem("mc_dev_codigo", novo); } catch (e) {}
         salvar();
         renderDevUi();
-        toast("Código do DEV atualizado ✔");
+        toast("Senha do DEV atualizada ✔");
     });
 }
 
 /* ---------- 2. PORTÃO DO DEV (na tela de login) ---------- */
 
+/* Aviso dentro da janela do Portão. O toast fica atrás da tela de bloqueio da
+   licença, então a senha errada precisa aparecer no próprio campo branco. */
+function avisoDev(msg) {
+    var d = $("dlgConf");
+    var campo = d && d.querySelector(".dlg-campo");
+    var erro = d && d.querySelector(".dlg-erro-primeiro");
+    if (d && campo && !erro) {
+        erro = document.createElement("div");
+        erro.className = "dlg-erro-primeiro";
+        campo.parentNode.insertBefore(erro, campo.nextSibling);
+    }
+    if (erro) erro.textContent = msg;
+    if (campo) {
+        campo.value = "";
+        campo.classList.add("invalido");
+        setTimeout(function () { campo.classList.remove("invalido"); }, 1200);
+        try { campo.focus(); } catch (e) {}
+    }
+    if (!campo) toast(msg);
+}
+
 // Confirmação do código no Portão: libera o app neste aparelho mesmo com a
 // licença vencida (o DEV precisa entrar para renovar). Vale só nesta aba/sessão.
 var devSessaoPortao = 0;
 
-// 7 toques no logo da empresa abrem o portão (ninguém da equipe sabe disso)
+// Código do DEV conferido nesta abertura do app (Portão do login)
+var devPortaoOk = false;
+
+// 20 toques no logo da empresa abrem o Portão do DEV (ninguém da equipe sabe
+// disso). Cada toque pode vir até 2,5 s depois do anterior: cansar a mão não
+// perde a conta. Passou mais tempo que isso, a contagem recomeça.
+var DEV_TOQUES_LOGO = 20;
+
 function devToqueLogin() {
     var ag = Date.now();
     if (!devToquesLogin || ag - devToquesLogin.ultimo > 2500) devToquesLogin = { n: 0, ultimo: ag };
     devToquesLogin.n++;
     devToquesLogin.ultimo = ag;
-    if (devToquesLogin.n < 7) return;
+    // Faltando 5 toques, o app dá uma dica discreta: ninguém da equipe chega
+    // nessa contagem sem querer.
+    if (devToquesLogin.n === DEV_TOQUES_LOGO - 5) toast("Faltam 5 toques");
+    if (devToquesLogin.n < DEV_TOQUES_LOGO) return;
     devToquesLogin = null;
     abrirPortaoDev();
 }
@@ -105,30 +141,26 @@ function abrirPortaoDev() {
     var devs = usuarios.filter(function (u) { return u && u.papel === "dev"; });
     var quem = devs.length ? devs.map(function (u) { return esc(u.nome); }).join(", ") : "";
 
-    // Com a licença vencida o app inteiro está escondido (inclusive o login):
-    // aí o Portão abre a própria janela por cima da tela de bloqueio, e é por
-    // ele que o DEV entra na conta.
-    if (typeof licAtiva === "function" && !licAtiva()) {
-        devPortaoBloqueio(devs);
-        return;
-    }
-
+    // Sempre o mesmo caminho: a janela do app (camada 10001, na frente da tela de
+    // licença). Antes, com a licença vencida, caía em devPortaoBloqueio() e a tela
+    // "Acesso do DEV" abria outro formulário, confundindo quem só queria o código.
     pedirValor({
         ic: "fa-code", titulo: "Portão do DEV",
         sim: "Entrar", nao: "Sair",
         texto: 'Área reservada a quem cuida do aplicativo.<br><br>' +
                (quem
-                    ? '<b>DEV cadastrado neste banco:</b> ' + quem + '<br>Informe o <b>código do DEV</b> para entrar ' +
-                      'na conta dele, criar outra conta DEV ou abrir o banco de dados.'
-                    : 'Ainda não existe conta DEV neste banco. Informe o código do DEV para ' +
+                    ? '<b>Conta DEV deste banco:</b> ' + quem + '<br>Digite a <b>senha do DEV</b> para entrar ' +
+                      'na conta, criar outra conta DEV ou abrir o banco de dados.'
+                    : 'Ainda não existe conta DEV neste banco. Digite a <b>senha do DEV</b> para ' +
                       '<b>criar a primeira</b>.') +
-               '<br><br><small>Ao entrar, você também pode abrir a tela do banco de dados do cliente.</small>',
-        dica: "Código do DEV", valor: "", tipo: "text"
+               '<br><br><small>A conta DEV fica oculta da equipe: ninguém a vê na lista de usuários.</small>',
+        dica: "Senha do DEV", valor: "", tipo: "text"
     }, function (v) {
         if (!devCodigoConfere(v)) {
-            toast("Código do DEV incorreto");
+            avisoDev("Senha do DEV incorreta");
             return;
         }
+        fecharDlg();
         devPortaoGuardarCodigo(v);
         // Confirmação do código já libera o app neste aparelho (o DEV precisa entrar
         // mesmo com a licença vencida, para renovar)
@@ -139,9 +171,9 @@ function abrirPortaoDev() {
 }
 
 /* Portão do DEV com o app bloqueado pela licença.
-   A tela de bloqueio fica na frente de tudo e o login está escondido, então aqui
-   a janela é montada direto na tela de bloqueio, com a mesma senha (código do DEV)
-   e os mesmos caminhos: entrar na conta DEV, criar conta DEV ou abrir o banco. */
+   ATENÇÃO: hoje `abrirPortaoDev()` não chama mais esta tela (ela confundia, tinha
+   dois campos). Continua aqui só como reserva. Ela exige a senha padrão do DEV
+   junto com a senha de 4 números da conta. */
 function devPortaoBloqueio(devs) {
     var box = $("licBloqueio");
     if (!box) return;
@@ -154,7 +186,7 @@ function devPortaoBloqueio(devs) {
             '<h2>Portão do DEV</h2>' +
             '<p class="lic-txt">Área reservada a quem cuida do aplicativo.<br>' +
                 (quem ? '<b>DEV deste banco:</b> ' + quem
-                      : 'Ainda não existe conta DEV neste banco: o código cria a primeira.') +
+                      : 'Ainda não existe conta DEV neste banco: a senha do DEV cria a primeira.') +
             '</p>' +
 
             (devs.length
@@ -169,13 +201,13 @@ function devPortaoBloqueio(devs) {
                   '<button class="btn-pri cheio" onclick="devPortaoEntrar()"><i class="fa-solid fa-right-to-bracket"></i> Entrar na conta DEV</button>'
                 : "") +
 
-            '<label class="campo" style="text-align:left;margin-top:12px"><span>Código do DEV</span>' +
-            '<input type="text" id="devPortaoCodigo" placeholder="Código" autocomplete="off"></label>' +
+            '<label class="campo" style="text-align:left;margin-top:12px"><span>Senha do DEV</span>' +
+            '<input type="text" id="devPortaoCodigo" placeholder="Senha do DEV" autocomplete="off"></label>' +
             '<button class="btn-sec cheio" onclick="devPortaoCodigoOk()"><i class="fa-solid fa-user-shield"></i> ' +
                 (devs.length ? 'Criar outra conta DEV' : 'Criar a primeira conta DEV') + '</button>' +
             '<button class="btn-sec cheio" onclick="devPortaoBanco()"><i class="fa-solid fa-right-left"></i> Trocar o banco deste aparelho</button>' +
             '<button class="btn-sec cheio" onclick="licGarantirFechado()"><i class="fa-solid fa-xmark"></i> Fechar e ver a tela de licença</button>' +
-            '<p class="dica" style="margin:14px 0 0">O código é o mesmo do Portão do login (7 toques no logo). ' +
+            '<p class="dica" style="margin:14px 0 0">A senha é a mesma do Portão do login (20 toques no logo). ' +
                 'O líder não vê nada disto.</p>' +
         '</div>';
 
@@ -218,15 +250,21 @@ function devPortaoEntrar() {
 
 // Guarda o código digitado no Portão. Se ele for o de fábrica, não grava nada:
 // gravar o código de fábrica "queimava" o código (depois ele deixava de valer).
+// A marca de "código confirmado" (devPortaoOk) vale só nesta abertura do app e
+// serve para devCriarConta/abrirDevFerramentas saberem que a pessoa digitou o
+// código certo. Antes, `devCodigoGuardado` nunca era preenchido com o código de
+// fábrica e "Criar a primeira conta DEV" respondia "Confirme o código do DEV
+// primeiro" logo depois de a pessoa ter feito isso.
 function devPortaoGuardarCodigo(txt) {
     var t = normalizarCodigoDev(txt);
     devCodigoGuardado = (t === normalizarCodigoDev(CODIGO_DEV)) ? "" : t;
+    devPortaoOk = true;
 }
 
 // "Criar conta DEV" pela tela de bloqueio: exige o código do DEV
 function devPortaoCodigoOk() {
     var cod = $("devPortaoCodigo");
-    if (!devCodigoConfere((cod || {}).value)) { toast("Código do DEV incorreto"); return; }
+    if (!devCodigoConfere((cod || {}).value)) { toast("Senha do DEV incorreta"); return; }
     devPortaoGuardarCodigo((cod || {}).value);
     devSessaoPortao = Date.now();
     licGarantirFechado();
@@ -240,11 +278,11 @@ function devPortaoBanco() {
     devAbrirBanco();
 }
 
-// Depois do código certo: o que o DEV quer fazer nesta tela
+// Depois da senha certa: o que o DEV quer fazer nesta tela
 function abrirModoDev() {
     var devs = usuarios.filter(function (u) { return u && u.papel === "dev"; });
     var h = '<div class="sheet-alca"></div><h2><i class="fa-solid fa-code"></i> Portão do DEV</h2>' +
-        '<p class="dica" style="margin:0 0 14px">Código confirmado. Escolha o que fazer:</p>' +
+        '<p class="dica" style="margin:0 0 14px">Senha confirmada. Escolha o que fazer:</p>' +
         '<div class="dev-portao">' +
         (devs.length
             ? '<button class="btn-pri cheio" onclick="fecharOS();devEntrarComo(' + devs[0].id + ')"><i class="fa-solid fa-right-to-bracket"></i> Entrar como ' + esc(devs[0].nome) + ' (DEV)</button>'
@@ -255,8 +293,8 @@ function abrirModoDev() {
         '<button class="btn-sec cheio" onclick="fecharOS();devAbrirBanco()"><i class="fa-solid fa-right-left"></i> Trocar o banco de dados deste aparelho</button>' +
         '<button class="btn-sec cheio" onclick="fecharOS()"><i class="fa-solid fa-xmark"></i> Fechar</button>' +
         '</div>' +
-        '<p class="dica" style="margin:14px 0 0"><i class="fa-solid fa-lock"></i> O líder não tem como criar conta DEV: ' +
-        'a opção DEV não existe nos seletores de acesso da equipe.</p>';
+        '<p class="dica" style="margin:14px 0 0"><i class="fa-solid fa-lock"></i> A conta DEV fica oculta da equipe e ' +
+        'o líder não tem como criar outra: a opção DEV não existe nos seletores de acesso.</p>';
     $("sheet").innerHTML = h;
     $("overlay").classList.add("on");
     $("sheet").classList.add("on");
@@ -274,6 +312,7 @@ function devEntrarComo(id) {
     }, function (p) {
         var pin = String(p || "").replace(/\D/g, "");
         if (pin !== String(u.pin)) { toast("Senha incorreta"); return; }
+        fecharDlg();
         iniciarSessao(u.id);
         toast("Bem-vindo, DEV ✔");
     });
@@ -282,18 +321,19 @@ function devEntrarComo(id) {
 /* ---------- 3. CRIAR CONTA DEV ---------- */
 
 function devCriarConta() {
-    if (!devCodigoGuardado && !ehDev()) { toast("Confirme o código do DEV primeiro"); return; }
+    if (!devCodigoGuardado && !devPortaoOk && !ehDev()) { toast("Confirme o código do DEV primeiro"); return; }
     pedirValor({
         ic: "fa-user-shield", titulo: "Nova conta DEV", sim: "Continuar", nao: "Cancelar",
         texto: 'Crie a conta de quem cuida do aplicativo. Ela entra no app com o <b>nome</b> e uma ' +
                '<b>senha</b> (4 números) e vê o <b>super menu</b> com tudo do líder e as ferramentas de desenvolvimento.' +
-               '<br><br>Ninguém da equipe vê esta opção.',
+               '<br><br>Esta conta fica <b>oculta da equipe</b>: só abre pelos 20 toques no logo da tela de login.',
         dica: "Nome do DEV", valor: "", tipo: "text"
     }, function (v) {
         var nome = String(v || "").trim();
         if (!nome) { toast("Informe o nome"); return; }
         var igual = usuarios.filter(function (u) { return (u.nome || "").toLowerCase() === nome.toLowerCase(); })[0];
         if (igual) { toast("Já existe alguém com esse nome"); return; }
+        fecharDlg();
         pedirValor({
             ic: "fa-key", titulo: "Senha do DEV", sim: "Criar conta", nao: "Cancelar",
             texto: 'Digite a senha de <b>4 números</b> para <b>' + esc(nome) + '</b>.',
@@ -301,30 +341,34 @@ function devCriarConta() {
         }, function (p) {
             var pin = String(p || "").replace(/\D/g, "");
             if (!/^\d{4}$/.test(pin)) { toast("A senha precisa ter 4 números"); return; }
+            fecharDlg();
 
             usuarios.push({
                 id: proximoId(usuarios), nome: nome, papel: "dev", pin: pin,
                 funcao: "Desenvolvedor", tel: "", foto: ""
             });
-            // guarda o código no banco: assim o Portão funciona em qualquer aparelho
-            // e o código de fábrica deixa de valer
+            // guarda a senha do DEV no banco: assim o Portão funciona em qualquer aparelho
             if (!empresa.dev || typeof empresa.dev !== "object") empresa.dev = {};
             if (!empresa.dev.codigo) empresa.dev.codigo = devCodigoGuardado || normalizarCodigoDev(devCodigoAtual());
             empresa.dev.em = Date.now();
             try { localStorage.setItem("mc_dev_codigo", empresa.dev.codigo); } catch (e) {}
             salvar();
             devCodigoGuardado = "";
+            devPortaoOk = false;
             fecharOS();
 
             if (ehDev() || ehAdmin()) {
                 renderTudo();
-                toast("Conta DEV criada ✔");
+                toast("Conta DEV criada ✔ (escondida da equipe)");
                 return;
             }
-            var novo = usuarios[usuarios.length - 1];
+            // Fora da conta: a conta nova NÃO entra na lista do login (é oculta), e
+            // pedir a senha de novo aqui só confundia. Quem confirmou a senha do DEV
+            // no Portão já provou ser o dono: entra direto no app.
+            devPortaoOk = true;
             renderLogin();
-            toast("Conta DEV criada ✔ Entre com a senha escolhida");
-            selecionarLogin(novo.id);
+            iniciarSessao(usuarios[usuarios.length - 1].id);
+            toast("Conta DEV criada ✔ Você já está dentro do app");
         });
     });
 }
@@ -401,12 +445,12 @@ function abrirDevFerramentas() {
         '</div>' +
 
         '<div class="dev-bloco">' +
-            '<h4><i class="fa-solid fa-key"></i> Código do DEV</h4>' +
-            '<p class="dica">O código é pedido no <b>Portão do DEV</b> (7 toques no logo da tela de login). ' +
-                'Selo do código em uso: <b>' + esc(devSelo() || "—") + '</b>' +
-                (devCodigoDoBanco() ? ' · guardado no banco (vale em todos os aparelhos)' : ' · guardado neste aparelho') +
-                '.<br>Última troca: ' + esc(cupo) + '</p>' +
-            '<button class="btn-sec cheio" onclick="devTrocarCodigo()"><i class="fa-solid fa-key"></i> Trocar o código do DEV</button>' +
+            '<h4><i class="fa-solid fa-key"></i> Senha do DEV</h4>' +
+            '<p class="dica">A senha é pedida no <b>Portão do DEV</b> (20 toques no logo da tela de login). ' +
+                'Selo da senha em uso: <b>' + esc(devSelo() || "—") + '</b>' +
+                (devCodigoDoBanco() ? ' · guardada no banco (vale em todos os aparelhos)' : ' · guardada neste aparelho') +
+                '.<br>A senha padrão do aplicativo continua valendo sempre. Última troca: ' + esc(cupo) + '</p>' +
+            '<button class="btn-sec cheio" onclick="devTrocarCodigo()"><i class="fa-solid fa-key"></i> Trocar a senha do DEV</button>' +
         '</div>' +
 
         '<div class="dev-bloco">' +
@@ -415,7 +459,7 @@ function abrirDevFerramentas() {
                 ? devs.map(function (u) { return '<b>' + esc(u.nome) + '</b> (id ' + u.id + ')'; }).join(", ")
                 : "Nenhuma conta DEV neste banco.") + '</p>' +
             '<button class="btn-sec cheio" onclick="fecharOS();devCriarConta()"><i class="fa-solid fa-user-plus"></i> Criar conta DEV</button>' +
-            '<p class="dica" style="margin:8px 0 0">Contas DEV só são criadas aqui, com o código. O líder não tem esta opção.</p>' +
+            '<p class="dica" style="margin:8px 0 0">Contas DEV ficam <b>ocultas da equipe</b> e só são criadas aqui, com a senha. O líder não tem esta opção.</p>' +
         '</div>' +
 
         '<div class="dev-bloco">' +
