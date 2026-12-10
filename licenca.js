@@ -147,29 +147,125 @@ function licLerCodigo(txt) {
 
 /* ---------- 2. ESTADO DA LICENÇA ---------- */
 
+/* TESTE DE 15 DIAS POR LÍDER (pedido do usuário)
+   Cada conta de líder nova ganha 15 dias de teste. O teste é guardado na própria
+   conta (usuarios[i].teste = { de: 'aaaa-mm-dd', ate: 'aaaa-mm-dd' }) e vale para
+   TODOS: se um líder já usou o teste neste app, outro líder não ganha outro
+   (a não ser que o DEV libere). Assim, apagar a licença não devolve teste.
+   O teste tem o mesmo poder de uma licença: enquanto vale, o app abre. */
+var LIC_TESTE_DIAS = 15;
+
+// Existe teste em andamento no app? (para o link "Acesso teste"/"Teste de 15 dias")
+function licTemTeste() {
+    return (usuarios || []).some(function (u) {
+        return u && u.teste && u.teste.de;
+    });
+}
+
+// Data final (ISO) do teste de um usuário, ou "" se não tem
+function licTesteDe(u) {
+    return (u && u.teste && u.teste.ate) ? String(u.teste.ate) : "";
+}
+
+// O teste deste usuário já venceu? (sem teste = falso)
+function licTesteVenceu(u) {
+    var d = licTesteDe(u);
+    return !!d && licDias(d) < 0;
+}
+
+/* O líder atual está dentro dos 15 dias de teste?
+   Só conta para líder (admin), não para o DEV nem para técnico. */
+function licTesteAtivo() {
+    var u = (typeof user === "function") ? user() : null;
+    if (!u || u.papel !== "admin") return false;
+    var d = licTesteDe(u);
+    if (!d) return false;
+    return licDias(d) >= 0;
+}
+
+// Dias inteiros entre hoje e uma data ISO (negativo = já passou)
+function licDias(dataIso) {
+    if (!dataIso) return 0;
+    var a = dataDe(hoje());
+    var b = dataDe(String(dataIso).slice(0, 10));
+    return Math.round((b - a) / 86400000);
+}
+
+/* Começa o teste de 15 dias se este líder ainda não tem teste E nenhum outro
+   líder usou o teste neste app. Devolve true quando começou. */
+var licTesteAvisado = false;
+function licIniciarTeste(u) {
+    if (!u || u.papel !== "admin") return false;
+    if (u.teste && u.teste.de) return false;                 // este líder já tem teste
+    if (licTemTeste()) return false;                          // já houve teste neste app
+    u.teste = { de: hoje(), ate: iso(new Date(dataDe(hoje()).getTime() + LIC_TESTE_DIAS * 86400000)) };
+    if (!empresa.licenca) empresa.licenca = { teste: true, desde: hoje() };
+    if (empresa.licenca && !empresa.licenca.desde) empresa.licenca.desde = hoje();
+    salvar();
+    return true;
+}
+
+// Avisa uma vez por sessão quando o teste venceu (o app continua abrindo até o fim do dia)
+function licAvisoTeste() {
+    if (licTesteAvisado) return;
+    var u = (typeof user === "function") ? user() : null;
+    if (!u || u.papel !== "admin" || !u.teste || !u.teste.ate) return;
+    var d = licDias(u.teste.ate);
+    if (d > 7) return;
+    if (licAtiva()) return;                  // já tem licença paga: o cartão do Perfil avisa
+    licTesteAvisado = true;
+    var txt = d < 0
+        ? "Seu teste de 15 dias terminou. Escolha uma licença para continuar usando."
+        : "Seu teste grátis termina em " + (d === 0 ? "hoje" : d + (d === 1 ? " dia" : " dias")) +
+          ". Escolha uma licença no Perfil > Licença.";
+    // na tela de login (o toast fica atrás do bloqueio da licença) vai para o aviso da tela
+    var elErro = $("loginErro");
+    if (elErro && $("login") && $("login").classList.contains("on")) {
+        elErro.innerHTML = txt;
+        elErro.classList.add("on");
+        return;
+    }
+    toast(txt);
+}
+
 function licDados() {
     if (!empresa) return null;
     if (!empresa.licenca || typeof empresa.licenca !== "object") return null;
     return empresa.licenca;
 }
 
-// Dias que faltam (negativo = venceu há N dias). Sem licença devolve null.
+// Dias que faltam (negativo = venceu há N dias). Sem licença paga, olha o teste.
 function licDiasRestantes() {
     var l = licDados();
-    if (!l || !l.ate) return null;
-    var a = dataDe(hoje());
-    var b = dataDe(l.ate);
-    return Math.round((b - a) / 86400000);
+    if (l && l.ate) return licDias(l.ate);
+    var u = (typeof user === "function") ? user() : null;
+    if (u && u.papel === "admin" && licTesteDe(u)) return licDias(licTesteDe(u));
+    return null;
 }
 
 // "ativa" | "vencendo" (7 dias ou menos) | "vencida" | "sem"
 function licSituacao() {
     var l = licDados();
-    if (!l || !l.ate) return "sem";
+    if (!l || !l.ate) {
+        var u = (typeof user === "function") ? user() : null;
+        if (u && u.papel === "admin" && licTesteDe(u)) {
+            var dt = licDias(licTesteDe(u));
+            if (dt < 0) return "vencida";
+            return dt <= 7 ? "vencendo" : "ativa";
+        }
+        return "sem";
+    }
     var d = licDiasRestantes();
     if (d < 0) return "vencida";
     if (d <= 7) return "vencendo";
     return "ativa";
+}
+
+/* Licença paga valendo (não conta o teste) */
+function licPaga() {
+    var d = licDiasRestantes();
+    var l = licDados();
+    return !!(l && l.ate) && d !== null && d >= 0;
 }
 
 function licAtiva() {
@@ -248,10 +344,18 @@ function licLiberarDireto(meses) {
 
 var licUltimoAviso = "";
 
-// Chamada antes de abrir o app e em cada redesenho
-function licConferir() {
+/* Chamada antes de abrir o app e em cada redesenho. Recebe o usuário que está
+   entrando (opcional) para começar o teste de 15 dias quando for um líder novo. */
+function licConferir(quem) {
+    var u = quem || ((typeof user === "function") ? user() : null);
+    // Líder novo (primeiro acesso ou criado pelo DEV): ganha 15 dias de teste
+    if (u && u.papel === "admin" && licIniciarTeste(u)) {
+        toast("Teste de 15 dias liberado ✔ Aproveite o aplicativo");
+    }
     licAplicar();
-    if (licAtiva() || licPodeEntrar()) { licGarantirLiberado(); return false; }
+    if (licAtiva() || licPodeEntrar()) { licGarantirLiberado(); licAvisoTeste(); return false; }
+    // Teste vencido: a própria tela de bloqueio já explica; não repete em aviso
+    licTesteAvisado = true;
     licMostrarBloqueio();
     return true;
 }
@@ -312,15 +416,28 @@ function licPintarBloqueio() {
     var box = $("licBloqueio");
     if (!box) return;
     var l = licDados();
+    var u = (typeof user === "function") ? user() : null;
     var quem = (empresa && empresa.nome) ? empresa.nome : "este aplicativo";
-    var venceu = l && l.ate ? "A licença de <b>" + esc(quem) + "</b> venceu em <b>" + fmtData(l.ate) + "</b>." : "Nenhuma licença ativa em <b>" + esc(quem) + "</b>.";
+    var testeVenceu = !!(u && u.papel === "admin" && u.teste && u.teste.ate && licDias(u.teste.ate) < 0);
+    var venceu;
+    if (l && l.ate) {
+        venceu = "A licença de <b>" + esc(quem) + "</b> venceu em <b>" + fmtData(l.ate) + "</b>.";
+    } else if (testeVenceu) {
+        venceu = "O <b>teste de 15 dias</b> terminou em <b>" + fmtData(u.teste.ate) + "</b>.";
+    } else if (quem === "este aplicativo") {
+        venceu = "O <b>teste de 15 dias</b> deste aplicativo terminou e <b>nenhuma licença</b> foi ativada.";
+    } else {
+        venceu = "O <b>teste de 15 dias</b> de <b>" + esc(quem) + "</b> terminou e nenhuma licença foi ativada.";
+    }
     box.innerHTML =
         '<div class="lic-card">' +
             '<div class="lic-ico"><i class="fa-solid fa-lock"></i></div>' +
             '<h2>Aplicativo bloqueado</h2>' +
             '<p class="lic-txt">' + venceu + '</p>' +
-            '<p class="lic-txt">Fale com o desenvolvedor para renovar a mensalidade e receba o <b>código de renovação</b>.</p>' +
-            '<button class="btn-pri cheio" onclick="licPedirCodigo()"><i class="fa-solid fa-key"></i> Já tenho o código de renovação</button>' +
+            '<p class="lic-txt">Para continuar usando, escolha uma das licenças abaixo. ' +
+                'Depois de pagar, você recebe o <b>código de licença</b> e libera o aplicativo.</p>' +
+            '<div class="lic-precos">' + licTabelaPrecos() + '</div>' +
+            '<button class="btn-pri cheio" onclick="licPedirCodigo()"><i class="fa-solid fa-key"></i> Já tenho o código de licença</button>' +
             '<button class="btn-sec cheio" onclick="licEntrarBloqueio()"><i class="fa-solid fa-user"></i> Entrar na minha conta</button>' +
             '<div class="lic-contato" id="licContato">' + licContatoHTML() + '</div>' +
             '<button class="lic-dev" onclick="licToqueDev()" aria-label="DEV"><i class="fa-solid fa-code"></i></button>' +
@@ -389,23 +506,38 @@ function renderLicenca() {
     if (!mostrar) return;
 
     var s = licSituacao(), d = licDiasRestantes(), l = licDados();
+    var u = user();
+    var emTeste = !!(u && u.papel === "admin" && licTesteDe(u)) && !licPaga();
+    var dataFim = emTeste ? licTesteDe(u) : ((l && l.ate) ? l.ate : "");
     var cor = s === "ativa" ? "ok" : (s === "vencendo" ? "aviso" : (s === "vencida" ? "ruim" : "sem"));
-    var titulo = s === "sem" ? "Sem licença ativa"
-        : (s === "vencida" ? "Licença vencida" : (s === "vencendo" ? "Licença vencendo" : "Licença ativa"));
+    var titulo = emTeste
+        ? (s === "vencida" ? "Teste de 15 dias terminado" : (s === "vencendo" ? "Teste de 15 dias terminando" : "Teste de 15 dias"))
+        : (s === "sem" ? "Sem licença ativa"
+            : (s === "vencida" ? "Licença vencida" : (s === "vencendo" ? "Licença vencendo" : "Licença ativa")));
     var linha = "";
-    if (s === "sem") {
+    if (emTeste) {
+        if (d < 0) {
+            linha = "O teste terminou em <b>" + fmtData(dataFim) + "</b>. " +
+                    "Para continuar usando, escolha uma das licenças abaixo.";
+        } else if (d === 0) {
+            linha = "O teste termina <b>hoje</b> (" + fmtData(dataFim) + "). Escolha uma licença para não parar.";
+        } else {
+            linha = "Teste grátis até <b>" + fmtData(dataFim) + "</b> · faltam <b>" +
+                    d + (d === 1 ? " dia" : " dias") + "</b>.";
+        }
+    } else if (s === "sem") {
         linha = "Ative o código recebido do DEV para liberar o aplicativo.";
     } else if (d < 0) {
-        linha = "Venceu em <b>" + fmtData(l.ate) + "</b> (há " + Math.abs(d) + (Math.abs(d) === 1 ? " dia" : " dias") + ").";
+        linha = "Venceu em <b>" + fmtData(dataFim) + "</b> (há " + Math.abs(d) + (Math.abs(d) === 1 ? " dia" : " dias") + ").";
     } else if (d === 0) {
-        linha = "Vence <b>hoje</b> (" + fmtData(l.ate) + "). Renove para não bloquear.";
+        linha = "Vence <b>hoje</b> (" + fmtData(dataFim) + "). Renove para não bloquear.";
     } else {
-        linha = "Vence em <b>" + fmtData(l.ate) + "</b> · faltam <b>" + d + (d === 1 ? " dia" : " dias") + "</b>.";
+        linha = "Vence em <b>" + fmtData(dataFim) + "</b> · faltam <b>" + d + (d === 1 ? " dia" : " dias") + "</b>.";
     }
 
     var barra = "";
-    if (l && l.ate && s !== "sem") {
-        var total = Math.max(1, (Number(l.meses) || 1) * LIC_DIAS_MES);
+    if (dataFim && s !== "sem") {
+        var total = emTeste ? LIC_TESTE_DIAS : Math.max(1, (Number(l && l.meses) || 1) * LIC_DIAS_MES);
         var pct = Math.max(0, Math.min(100, Math.round((Math.max(0, d) / total) * 100)));
         barra = '<div class="lic-barra ' + cor + '"><i style="width:' + pct + '%"></i></div>';
     }
@@ -415,10 +547,13 @@ function renderLicenca() {
         '<div class="lic-linha ' + cor + '">' +
             '<b>' + titulo + '</b><small>' + linha + '</small>' + barra +
         '</div>' +
-        (l && l.ate ? '<p class="dica" style="margin:8px 0 12px">Última ativação: ' + fmtData(l.ativada || l.desde) +
-            (l.meses ? ' · ' + l.meses + (l.meses === 1 ? ' mês' : ' meses') : '') +
-            (l.vezes > 1 ? ' · ' + l.vezes + ' renovações' : '') + '</p>'
-            : '<p class="dica" style="margin:8px 0 12px">Contrate com o DEV e ative o código aqui.</p>') +
+        (emTeste
+            ? '<p class="dica" style="margin:8px 0 12px">Teste começou em ' + fmtData(u.teste.de) +
+              '. Depois dele o aplicativo só abre com uma licença.</p>'
+            : (l && l.ate ? '<p class="dica" style="margin:8px 0 12px">Última ativação: ' + fmtData(l.ativada || l.desde) +
+                (l.meses ? ' · ' + l.meses + (l.meses === 1 ? ' mês' : ' meses') : '') +
+                (l.vezes > 1 ? ' · ' + l.vezes + ' renovações' : '') + '</p>'
+                : '<p class="dica" style="margin:8px 0 12px">Contrate com o DEV e ative o código aqui.</p>')) +
         '<div class="lic-precos">' + licTabelaPrecos() + '</div>' +
         '<button class="btn-pri cheio" onclick="abrirContratar()"><i class="fa-solid fa-cart-plus"></i> Contratar / renovar licença</button>' +
         '<button class="btn-sec cheio" onclick="licPedirCodigo()"><i class="fa-solid fa-key"></i> Ativar código de licença</button>';
@@ -434,6 +569,18 @@ function abrirContratar() {
         '<p class="dica" style="margin:0 0 12px">Mensalidade de <b>' + licPrecoTexto(1) + '</b> por mês. ' +
             'Contratando <b>3, 6 ou 12 meses</b> você tem desconto (veja a lista). ' +
             'Depois fale com o DEV: ele confirma o pagamento e envia o <b>código de licença</b>.</p>' +
+        (function () {
+            var u = user();
+            if (!u || !u.teste || !u.teste.ate) return "";
+            var d = licDias(u.teste.ate);
+            return '<div class="lic-resumo" style="margin:0 0 12px">' +
+                '<i class="fa-solid fa-gift"></i> ' +
+                (d < 0
+                    ? 'Seu <b>teste de 15 dias</b> terminou. O aplicativo fica bloqueado até ativar uma licença.'
+                    : 'Você está no <b>teste de 15 dias</b> e ainda tem <b>' + d + (d === 1 ? ' dia' : ' dias') +
+                      '</b>. Contratando agora, os dias pagos <b>somam</b> ao teste.') +
+                '</div>';
+        })() +
         '<div class="lic-precos">' + licTabelaPrecos() + '</div>' +
         '<label class="campo"><span>Meses</span><select id="licMeses">' +
             (function () {
@@ -472,14 +619,22 @@ function licResumoContratar() {
     var l = licDados();
     var base = dataDe(hoje());
     if (l && l.ate) {
-        var fim = dataDe(l.ate);
-        if (fim > base) base = fim;
+        var fimL = dataDe(l.ate);
+        if (fimL > base) base = fimL;
+    }
+    // Teste ainda valendo: os dias pagos somam ao que resta do teste
+    var u = user();
+    var emTeste = false;
+    if (u && u.teste && u.teste.ate && !(l && l.ate)) {
+        var fimT = dataDe(u.teste.ate);
+        if (fimT > base) { base = fimT; emTeste = true; }
     }
     var novo = new Date(base.getTime() + meses * LIC_DIAS_MES * 86400000);
     var desc = licDesconto(meses);
     el.innerHTML = '<i class="fa-solid fa-calendar-check"></i> Com <b>' + meses +
         (meses === 1 ? ' mês' : ' meses') + '</b> (' + (meses * LIC_DIAS_MES) + ' dias), a licença vai até <b>' +
-        fmtData(iso(novo)) + '</b>' + (l && l.ate && dataDe(l.ate) > dataDe(hoje()) ? ' (somando o tempo que resta)' : '') +
+        fmtData(iso(novo)) + '</b>' +
+        ((l && l.ate && dataDe(l.ate) > dataDe(hoje())) || emTeste ? ' (somando o tempo que resta)' : '') +
         '<br><b>Valor: ' + licDinheiro(licPreco(meses)) + '</b>' +
         (desc
             ? ' <s>' + licDinheiro(licPrecoCheio(meses)) + '</s> · desconto de ' + desc + '% (economize ' + licDinheiro(licEconomia(meses)) + ')'
@@ -489,6 +644,33 @@ function licResumoContratar() {
 /* ---------- 5. LADO DO DEV (Painel) ---------- */
 
 var licSeqDev = 0;   // número de controle do último código gerado
+
+// Linha do teste de 15 dias no painel do DEV (quem testou, até quando)
+function licTesteTextoDev() {
+    var com = (usuarios || []).filter(function (u) { return u && u.teste && u.teste.de; });
+    if (!com.length) return '<br>Teste: <b>ainda não usado</b> (o próximo líder novo ganha 15 dias)';
+    var txt = com.map(function (u) {
+        var d = licDias(u.teste.ate);
+        return '<b>' + esc(u.nome) + '</b>: ' + fmtData(u.teste.de) + ' a ' + fmtData(u.teste.ate) +
+            (d < 0 ? ' (terminou)' : ' (faltam ' + d + ' dia(s))');
+    }).join('<br>');
+    return '<br>Teste: ' + txt;
+}
+
+// O DEV apaga o teste: o próximo líder novo deste app ganha 15 dias outra vez
+function devLicZerarTeste() {
+    if (!ehDev()) { toast("Só o DEV apaga o teste"); return; }
+    pedirConfirmacao({
+        ic: "fa-rotate-left", tipo: "azul", titulo: "Apagar o teste?", sim: "Sim, apagar", nao: "Cancelar",
+        texto: 'O histórico do <b>teste de 15 dias</b> será apagado. O próximo líder criado (ou o líder ' +
+               'que ainda estiver sem teste) ganha 15 dias de teste novamente.'
+    }, function () {
+        (usuarios || []).forEach(function (u) { if (u && u.teste) delete u.teste; });
+        salvar();
+        try { abrirDevLicencas(); } catch (e) {}
+        toast("Teste apagado: o próximo líder ganha 15 dias");
+    });
+}
 
 function abrirDevLicencas() {
     if (!ehDev()) { toast("Só o DEV controla a licença"); return; }
@@ -509,8 +691,11 @@ function abrirDevLicencas() {
                       ' · ativações: ' + (l.vezes || 1) + ' · desde ' + fmtData(l.desde || l.ativada)
                     : '<b>Sem licença ativa</b> (cliente bloqueado)') +
                 '<br>Mensalidade: <b>' + licPrecoTexto(1) + '</b> por mês' +
+                licTesteTextoDev() +
                 '<br>Contato do DEV no app: ' + esc(dev.contato || "—") + ' · ' + esc(dev.tel || "—") + '</p>' +
             (l && l.ultimoCodigo ? '<p class="dica">Último código usado: <b>' + esc(l.ultimoCodigo) + '</b></p>' : '') +
+            (licTemTeste() ? '<button class="btn-sec cheio" style="margin-top:8px" onclick="devLicZerarTeste()">' +
+                '<i class="fa-solid fa-rotate-left"></i> Apagar o teste (cliente pode testar de novo)</button>' : '') +
         '</div>' +
 
         '<div class="dev-bloco">' +
@@ -637,7 +822,7 @@ function devLicZerar() {
     pedirConfirmacao({
         ic: "fa-lock", titulo: "Bloquear o aplicativo?", sim: "Sim, bloquear", nao: "Cancelar",
         texto: 'A licença deste cliente será apagada e o app fica <b>bloqueado</b> até receber um código novo. ' +
-               'Só o DEV continua entrando.'
+               'Só o DEV continua entrando. O <b>teste de 15 dias não volta</b> (use "Apagar o teste" se quiser liberar outro teste).'
     }, function () {
         if (empresa && empresa.licenca) delete empresa.licenca;
         salvar();

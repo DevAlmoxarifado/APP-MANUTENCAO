@@ -76,7 +76,7 @@ Roda como site/PWA instalável e sincroniza pelo Supabase.
 - Em telas estreitas o topo fica apertado: o `.topo-textos` tem `flex:1` e espremia
   os botões. Por isso nada de ícone extra no meio — só o sino (42x42) e o avatar.
 - Ao publicar mudanças em `supabase.js` (ou em qualquer arquivo em cache), subir
-  `VERSAO` no `sw.js` (atual: v45), senão o app instalado continua com o arquivo antigo.
+  `VERSAO` no `sw.js` (atual: v47), senão o app instalado continua com o arquivo antigo.
 
 ## Trocar o banco de dados pelo próprio app (v34)
 
@@ -339,6 +339,15 @@ Roda como site/PWA instalável e sincroniza pelo Supabase.
   `config`, vale em todos os aparelhos) e em `localStorage "mc_dev_codigo"` (deste
   aparelho). `devSelo()` mostra um resumo (C#####) sem revelar a senha.
   Troca em Ferramentas DEV > `devTrocarCodigo()` (8+ caracteres).
+- **Conta DEV não é equipe**: `primeiroAcesso()` só abre o aviso "A equipe já está
+  cadastrada" quando existe alguém com `papel !== "dev"`. Um banco só com o DEV cria o
+  primeiro líder normalmente (e a conta DEV é preservada: `usuarios = jaTem.concat([líder])`).
+  `renderLogin`, `renderEquipe` e o "modo limpo" (`modoLimpo` no carregamento) usam a
+  mesma regra `papel !== "dev"`.
+- **Depois de criar o primeiro líder o app entra com ele** (`entrarComLider`). Se a
+  licença estiver vencida, `iniciarSessao` recusa (correto: só o DEV entra sem licença);
+  aí o aviso aparece dentro de `#loginErro` e o app fica na tela de login (o toast fica
+  atrás do bloqueio).
 - **Conta DEV oculta da equipe**: `papel === "dev"` não aparece na lista de usuários do
   login (`renderLogin`), não aparece na tela Equipe para quem não é DEV (`renderEquipe`),
   `selecionarLogin` e `abrirEditor` recusam a conta DEV fora do Portão, e o Perfil >
@@ -385,7 +394,16 @@ até a renovação. O líder vê os dias que faltam e pode contratar mais meses.
   resta; renovar depois de vencida conta a partir de hoje.
 - **Situação** (`licSituacao`): `ativa`, `vencendo` (≤ 7 dias), `vencida`, `sem`.
   `licDiasRestantes()` devolve negativo quando venceu e `null` sem licença.
-- **Bloqueio**: `licConferir()` põe a classe `lic-bloqueada` no `<body>` (esconde
+- **Teste de 15 dias por líder** (`LIC_TESTE_DIAS`): ao entrar pela primeira vez, um
+  líder (`papel === "admin"`) ganha `usuarios[i].teste = { de, ate }` (15 dias). O teste
+  vale como licença: `licSituacao()`/`licDiasRestantes()` olham a licença paga e, se não
+  houver, o teste do líder logado; `licPaga()` diz se é licença paga. Regra: **um teste
+  por app** — `licIniciarTeste()` só começa se nenhum usuário já tem `teste.de`; ou seja,
+  líder criado depois (pelo DEV em Equipe) não ganha outro. O DEV apaga o histórico em
+  Ferramentas DEV > Licença do cliente > "Apagar o teste" (`devLicZerarTeste`).
+  `licIniciarTeste` roda em `iniciarSessao` **antes** de `licConferir`, e ao começar limpa
+  `mc_limpo` (senão o `empresa.sai = 1` do banco novo bloqueava na hora).
+- **Bloqueio**: `licConferir(quem)` põe a classe `lic-bloqueada` no `<body>` (esconde
   `main`, `#topo`, `#nav`, `#upd`, `#avisoVersao`) e mostra `#licBloqueio`, com
   botão "Já tenho o código de renovação" e o contato do DEV (WhatsApp).
   Entram mesmo bloqueados: `ehDev()`, o Portão do DEV confirmado

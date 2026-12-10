@@ -452,7 +452,7 @@ function renderLogin() {
     // A conta do DEV não conta: ela não aparece na lista (o DEV entra pelos 20 toques
     // no logo), então um banco com só o DEV também precisa oferecer o primeiro líder.
     var prim = $("loginPrimeiro");
-    if (prim) prim.style.display = usuarios.some(function (u) { return u.papel !== "dev"; }) ? "none" : "block";
+    if (prim) prim.style.display = usuarios.some(function (u) { return u && u.papel !== "dev"; }) ? "none" : "block";
 
     var lista = usuarios.filter(function (u) {
         // conta DEV escondida: só entra clicando no logo (Portão do DEV)
@@ -522,8 +522,10 @@ var primeiroFuncao = "";
 var primeiroEtapa = 0;
 
 function primeiroAcesso() {
-    // O toast fica atrás da tela de licença (z-index 2000): a janela é que avisa
-    if (usuarios.length) {
+    // O toast fica atrás da tela de licença (z-index 2000): a janela é que avisa.
+    // A conta DEV NÃO conta como equipe: um banco que só tem o DEV ainda precisa
+    // do primeiro líder (antes a janela dizia "a equipe já está cadastrada").
+    if (usuarios.some(function (u) { return u && u.papel !== "dev"; })) {
         if (typeof pedirConfirmacao === "function") {
             pedirConfirmacao({
                 ic: "fa-users", tipo: "azul", titulo: "A equipe já está cadastrada",
@@ -540,7 +542,9 @@ function primeiroAcesso() {
     pedirValor({
         ic: "fa-user-shield", titulo: "Criar o primeiro líder", sim: "Continuar", nao: "Cancelar",
         texto: 'A equipe deste app está vazia. Agora você vai cadastrar a <b>pessoa responsável</b> (acesso de líder), ' +
-               'com nome e uma senha de 4 números.<br><br>Depois, no app: <b>Perfil &gt; Equipe &gt; Adicionar à equipe</b> cadastra os técnicos.',
+               'com nome e uma senha de 4 números.<br><br>Este acesso começa com <b>15 dias de teste grátis</b>. ' +
+               'Depois disso o aplicativo só abre com uma das licenças.<br><br>' +
+               'Depois, no app: <b>Perfil &gt; Equipe &gt; Adicionar à equipe</b> cadastra os técnicos.',
         dica: "Nome do líder", valor: "", tipo: "text"
     }, function (v) {
         primeiroNome = String(v || "").trim();
@@ -554,10 +558,13 @@ function primeiroAcesso() {
             var pin = String(p || "").replace(/\D/g, "");
             if (!/^\d{4}$/.test(pin)) { avisoPrimeiro("A senha precisa ter 4 números"); return; }
             fecharDlg();
-            usuarios = [{
+            // Mantém a conta DEV que já existir: ela não é equipe e não pode ser
+            // apagada quando o primeiro líder é criado.
+            var jaTem = usuarios.filter(function (u) { return u && u.papel === "dev"; });
+            usuarios = jaTem.concat([{
                 id: proximoId(usuarios), nome: primeiroNome, papel: "admin", pin: pin,
                 funcao: "Líder de Manutenção", tel: "", foto: ""
-            }];
+            }]);
             normalizar();
             salvar();
             // Banco novo: a partir daqui a equipe tem um líder. Sem limpar a marca
@@ -566,11 +573,30 @@ function primeiroAcesso() {
             try { localStorage.removeItem("mc_limpo"); } catch (e) {}
             renderLogin();
             aplicarMarca();
-            toast("Líder criado ✔ Entre com a senha escolhida");
+            // Antes ficava só o toast, que some atrás da tela de bloqueio da licença.
+            // Agora o líder é criado e o app entra com ele na hora.
+            entrarComLider(usuarios[usuarios.length - 1].id);
         });
     });
 }
 
+/* Depois de criar o primeiro líder: entra no app com ele. Se a licença deste
+   aparelho estiver vencida, o líder não pode entrar (o app só abre com licença
+   paga); aí ele fica na tela de login, com o nome já escolhido, e o aviso aparece
+   dentro da própria tela de login (o toast fica atrás do bloqueio). */
+function entrarComLider(id) {
+    iniciarSessao(id);
+    if (ehAdmin()) { toast("Líder criado ✔ Você já está dentro do app"); return; }
+    voltarLogin();
+    var e = $("loginErro");
+    if (e) {
+        e.innerHTML = 'Líder criado ✔ Mas a <b>licença deste aparelho</b> está vencida, então o app ' +
+                      'ainda não abre. Toque em <b>Ativar licença</b>.';
+        e.classList.add("on");
+    }
+    document.body.classList.add("so-login");
+}
+ 
 /* Aviso dentro da janela do primeiro acesso (o toast fica escondido atrás da
    tela de bloqueio da licença). Marca o campo e explica o motivo embaixo dele. */
 function avisoPrimeiro(msg) {
@@ -633,8 +659,17 @@ function entrar() {
 
 function iniciarSessao(id) {
     sessao = id;
+    // Líder novo (primeiro acesso ou criado pelo DEV): começa o teste de 15 dias
+    // ANTES de conferir a licença, senão o app bloqueava quem tinha direito ao teste
+    // (a chave "banco novo" dava empresa.sai = 1 e a licença ficava vencida).
+    if (typeof licIniciarTeste === "function") {
+        var novoLider = userPorId(id);
+        if (novoLider && licIniciarTeste(novoLider)) {
+            try { localStorage.removeItem("mc_limpo"); } catch (e) {}
+        }
+    }
     // Licença vencida: o cliente não entra (o DEV e o Portão do DEV seguem)
-    if (typeof licConferir === "function" && licConferir()) {
+    if (typeof licConferir === "function" && licConferir(userPorId(id))) {
         try { localStorage.removeItem("mc_sessao"); } catch (e) {}
         sessao = null;
         document.body.className = document.body.className.replace(/papel-\w+/g, "");
@@ -667,7 +702,7 @@ function iniciarSessao(id) {
     setTimeout(notificarSistema, 1200);
     setTimeout(renderDevUi, 30);
     // Licença: com o DEV dentro do app não pode sobrar a tela de bloqueio na frente
-    if (typeof licConferir === "function") setTimeout(licConferir, 0);
+    if (typeof licConferir === "function") setTimeout(function () { licConferir(); }, 0);
 }
 
 function sair() {
@@ -682,7 +717,7 @@ function sair() {
     });
     fecharOS();
     mostrarLogin();
-    if (typeof licConferir === "function") licConferir();
+    if (typeof licConferir === "function") licConferir(null);
     // Quem saiu pode ser outro usuário (ex.: DEV sai e o líder entra): o login
     // fica aberto, por cima da tela de bloqueio se a licença estiver vencida.
     // A trava continua na hora de entrar (só licença válida ou DEV).
@@ -2228,6 +2263,14 @@ function addTecnico() {
         id: proximoId(usuarios), nome: nome, papel: papel, pin: pin,
         funcao: $("eqFuncao").value.trim() || (papel === "compras" ? "Compras" : (papel === "admin" ? "Líder de Manutenção" : "Técnico de Manutenção")), tel: "", foto: ""
     });
+    // Líder novo criado pelo DEV: ganha os 15 dias de teste, se o teste do app ainda
+    // não foi usado (licIniciarTeste cuida da regra e do aviso).
+    if (papel === "admin" && typeof licIniciarTeste === "function") {
+        var novo = usuarios[usuarios.length - 1];
+        if (licIniciarTeste(novo)) {
+            toast(novo.nome + " ganhou 15 dias de teste ✔");
+        }
+    }
     salvar();
     $("eqNome").value = "";
     $("eqPin").value = "";
@@ -7450,7 +7493,7 @@ function iniciarApp(r) {
     var travado = false;
     try { travado = localStorage.getItem("mc_limpo") === "1"; } catch (e) {}
     var modoLimpo = travado || (empresa && empresa.sai === 1) ||
-        (r.length >= 2 && !(usuarios && usuarios.length) && !(ordens && ordens.length));
+        (r.length >= 2 && !(usuarios && usuarios.some(function (u) { return u.papel !== "dev"; })) && !(ordens && ordens.length));
     if (modoLimpo) {
         if (!empresa || typeof empresa !== "object") empresa = { nome: "", logo: "" };
         empresa.sai = 1;
@@ -7475,7 +7518,7 @@ function iniciarApp(r) {
     try { s = Number(localStorage.getItem("mc_sessao")); } catch (e) {}
 
     // Licença vencida: mostra o bloqueio antes de qualquer outra coisa
-    if (typeof licConferir === "function") licConferir();
+    if (typeof licConferir === "function") licConferir(null);
 
     if (s && userPorId(s)) {
         iniciarSessao(s);
