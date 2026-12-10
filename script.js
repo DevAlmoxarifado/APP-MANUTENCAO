@@ -354,26 +354,35 @@ function normalizar() {
     // Nesse modo o app não volta a mostrar as OS de exemplo, e toda lista de exemplo
     // que ainda existir na memória é descartada.
     if (empresa.sai === 1) {
-        ordens = [];
-        eventos = [];
-        avisos = [];
-        estoque = [];
-        compras = [];
+        // CORREÇÃO: antes, TODA chamada de normalizar() zerava as OS enquanto o modo
+        // limpo estivesse ligado (e ele nunca desligava). A OS salva sumia na hora e o
+        // envio seguinte ainda apagava ela no servidor. Agora a limpeza dos dados do
+        // aparelho acontece UMA vez só, quando o DEV pede "Recomeçar com outro cliente"
+        // (recomecarCliente grava mc_apagar).
+        var apagarAgora = false;
+        try { apagarAgora = localStorage.getItem("mc_apagar") === "1"; } catch (e) {}
+        if (apagarAgora) {
+            try { localStorage.removeItem("mc_apagar"); } catch (e) {}
+            ordens = [];
+            eventos = [];
+            avisos = [];
+            estoque = [];
+            compras = [];
+            setores = SETORES_PADRAO.slice();
+            if (typeof lidos !== "undefined" && lidos && typeof lidos === "object") {
+                for (var lk0 in lidos) delete lidos[lk0];
+            }
+            try {
+                Object.keys(localStorage).forEach(function (k) {
+                    if (k.indexOf("mc_lidos_") === 0 || k.indexOf("mc_disp_") === 0) localStorage.removeItem(k);
+                });
+            } catch (e) {}
+        }
         // equipe de exemplo ainda guardada de uma tentativa anterior
         if (usuarios.length === 4 && usuarios[0].nome === "Líder" && usuarios[1].nome === "André" &&
             usuarios[2].nome === "Marcos" && usuarios[3].nome === "Carlos") {
             usuarios = [];
         }
-        if (typeof lidos !== "undefined" && lidos && typeof lidos === "object") {
-            for (var lk in lidos) delete lidos[lk];
-        }
-        // avisos já lidos/dispensados pelos técnicos do cliente antigo
-        try {
-            Object.keys(localStorage).forEach(function (k) {
-                if (k.indexOf("mc_lidos_") === 0 || k.indexOf("mc_disp_") === 0) localStorage.removeItem(k);
-            });
-        } catch (e) {}
-        setores = SETORES_PADRAO.slice();
     }
     if (!avisos) avisos = [];
     if (!estoque) estoque = [];
@@ -2384,7 +2393,8 @@ function recomecarCliente() {
             ic: "fa-triangle-exclamation", titulo: "Apagar tudo deste aparelho?", sim: "Apagar e recomeçar", nao: "Cancelar",
             texto: 'O app vai fechar, apagar os dados locais e abrir de novo em branco. Essa ação não pode ser desfeita.'
         }, function () {
-            empresa.sai = 1;          // normalizar() passa a descartar os dados de exemplo
+            empresa.sai = 1;          // modo limpo (não recria os dados de exemplo)
+            try { localStorage.setItem("mc_apagar", "1"); } catch (e) {}   // apaga os dados do aparelho UMA vez
             salvar();
             // Cópia de trabalho com o mesmo código, mas com um manifest diferente:
             // assim o navegador entende que é outro app, sem o cache e sem os dados antigos.
