@@ -62,7 +62,10 @@ function limparErroAoMudar(campoId, bordaId) {
 }
 
 function abrirFolha(h) {
+    var _sh = $("sheet");
+    var _rolagem = (_sh && _sh.classList.contains("on")) ? _sh.scrollTop : 0;
     $("sheet").innerHTML = h;
+    if (_rolagem) _sh.scrollTop = _rolagem;
     $("overlay").classList.add("on");
     $("sheet").classList.add("on");
     document.body.classList.add("folha-aberta");
@@ -385,7 +388,7 @@ function solicitarFaltas() {
 /* ----- Equipamento (formulário) ----- */
 function lerEquipCampos() {
     return {
-        nome: $("eqNome") ? $("eqNome").value.trim() : "",
+        nome: $("eqpNome") ? $("eqpNome").value.trim() : "",
         codigo: $("eqCodigo") ? $("eqCodigo").value.trim().toUpperCase() : "",
         setor: $("eqSetor") ? $("eqSetor").value : "",
         desc: $("eqDesc") ? $("eqDesc").value.trim() : ""
@@ -399,7 +402,7 @@ function equipCaixaImg(tipo, rotulo, src) {
               '<span class="cad-foto-troca"><i class="fa-solid fa-camera"></i> Trocar</span>' +
               '<button type="button" class="cad-foto-x" onclick="event.stopPropagation();removerImagemEquip(\'' + tipo + '\')" aria-label="Remover"><i class="fa-solid fa-xmark"></i></button>'
             : '<span class="cad-foto-mais"><i class="fa-solid fa-camera"></i></span>' +
-              '<b>' + rotulo + '</b><small>Toque para escolher ou tirar uma foto</small>') +
+              '<b>' + rotulo + '</b><small>Toque para escolher</small>') +
     '</div>';
 }
 
@@ -427,16 +430,15 @@ function formEquip(id, rascunho) {
         '<div class="cad-cab-tx"><h2>' + (q ? "Editar equipamento" : "Novo equipamento") + '</h2>' +
         '<small>' + (q ? esc(q.nome) : "Cadastro de máquinas") + '</small></div></div>' +
 
-        '<div class="cad-sec"><div class="cad-sec-t"><span class="cad-ic"><i class="fa-solid fa-camera"></i></span>Foto do equipamento</div>' +
-            equipCaixaImg("foto", "Foto do equipamento", t.foto) +
-        '</div>' +
-        '<div class="cad-sec"><div class="cad-sec-t"><span class="cad-ic"><i class="fa-solid fa-diagram-project"></i></span>Desenho explodido</div>' +
-            equipCaixaImg("desenho", "Desenho explodido", t.desenho) +
-            '<p class="dica" style="margin:8px 0 0">O desenho serve para marcar onde fica cada peça.</p>' +
-        '</div>' +
+        '<div class="cad-sec"><div class="cad-duo">' +
+            '<div class="cad-duo-col"><div class="cad-sec-t"><span class="cad-ic"><i class="fa-solid fa-camera"></i></span>Foto</div>' +
+                equipCaixaImg("foto", "Foto", t.foto) + '</div>' +
+            '<div class="cad-duo-col"><div class="cad-sec-t"><span class="cad-ic"><i class="fa-solid fa-diagram-project"></i></span>Desenho</div>' +
+                equipCaixaImg("desenho", "Desenho explodido", t.desenho) + '</div>' +
+        '</div><p class="dica" style="margin:8px 0 0">O desenho explodido serve para marcar onde fica cada peça.</p></div>' +
 
         '<div class="cad-sec"><div class="cad-sec-t"><span class="cad-ic"><i class="fa-solid fa-industry"></i></span>Dados do equipamento</div>' +
-            '<label class="campo" id="cEqNome"><span>Nome *</span><input type="text" id="eqNome" maxlength="60" value="' + esc(v("nome")) + '" placeholder="Ex: Modeladora GA-88M" autocomplete="off"><em class="erro">Informe o nome do equipamento.</em></label>' +
+            '<label class="campo" id="cEqNome"><span>Nome *</span><input type="text" id="eqpNome" maxlength="60" value="' + esc(v("nome")) + '" placeholder="Ex: Modeladora GA-88M" autocomplete="off"><em class="erro">Informe o nome do equipamento.</em></label>' +
             '<div class="linha2">' +
                 '<label class="campo"><span>Código / TAG</span><input type="text" id="eqCodigo" maxlength="30" value="' + esc(v("codigo")) + '" placeholder="Ex: GA-88M" autocomplete="off"></label>' +
                 '<label class="campo"><span>Setor</span><select id="eqSetor">' + opts + '</select></label>' +
@@ -452,8 +454,8 @@ function formEquip(id, rascunho) {
     '</div>';
 
     abrirFolha(h);
-    limparErroAoMudar("eqNome", "cEqNome");
-    if (!q) { var tn = $("eqNome"); if (tn) tn.focus(); }
+    limparErroAoMudar("eqpNome", "cEqNome");
+    if (!q) { var tn = $("eqpNome"); if (tn) tn.focus(); }
 }
 
 // Foto ou desenho: na ficha grava direto no equipamento; no formulário, espera o Salvar
@@ -501,7 +503,7 @@ function salvarEquip(id) {
     $("cEqNome").classList.remove("invalido");
     if (!c.nome) {
         $("cEqNome").classList.add("invalido");
-        $("eqNome").focus();
+        $("eqpNome").focus();
         return;
     }
     var img = equipTmp || { foto: "", desenho: "" };

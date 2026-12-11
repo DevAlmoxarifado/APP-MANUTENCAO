@@ -3293,3 +3293,16 @@ body.folha-aberta{ overflow:hidden; }
 .eq-link span{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;}
 .eq-link small{color:var(--cinza);font-size:12px;}
 
+
+
+/* Equipamento: foto + desenho lado a lado, sem estourar no celular */
+.cad-duo{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.cad-duo-col{ min-width:0; }
+.cad-duo .cad-foto-box{ min-height:140px; padding:10px; text-align:center; }
+.cad-duo .cad-foto-box.tem{ min-height:0; padding:0; }
+.cad-duo .cad-foto-box.tem img{ height:140px; }
+.cad-duo .cad-foto-box b{ font-size:13px; }
+.cad-duo .cad-foto-box small{ font-size:11px; line-height:1.3; }
+.cad-duo .cad-foto-troca{ right:6px; bottom:6px; font-size:11px; padding:5px 8px; }
+.cad-duo .cad-foto-x{ right:6px; top:6px; }
+.cad-duo .cad-sec-t{ margin-bottom:8px; }
