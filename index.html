@@ -298,6 +298,7 @@
 
     <div class="menu-perfil">
         <button class="menu-card" onclick="ir('p-estoque')"><span class="mc-ico"><i class="fa-solid fa-boxes-stacked"></i></span><span class="mc-tx"><b>Estoque</b><small id="mcEstoque"></small></span><i class="fa-solid fa-chevron-right mc-seta"></i></button>
+        <button class="menu-card" onclick="ir('p-equipamentos')"><span class="mc-ico"><i class="fa-solid fa-industry"></i></span><span class="mc-tx"><b>Equipamentos</b><small>Máquinas e equipamentos</small></span><i class="fa-solid fa-chevron-right mc-seta"></i></button>
         <button class="menu-card" onclick="abrirStatusApp()"><span class="mc-ico"><i class="fa-solid fa-cloud-arrow-up"></i></span><span class="mc-tx"><b>Atualizações e conexão</b><small id="mcStatusApp"></small></span><i class="fa-solid fa-chevron-right mc-seta"></i></button>
     </div>
 
@@ -392,6 +393,24 @@
         </div>
         <div id="listaEstoque"></div>
     </div>
+</section>
+
+<!-- ============ PERFIL > Equipamentos ============ -->
+<section class="view view-sub" id="v-p-equipamentos">
+    <button class="voltar" onclick="ir('perfil')"><i class="fa-solid fa-arrow-left"></i> Voltar ao perfil</button>
+    <div class="form-card">
+        <div class="est-barra">
+            <input type="search" id="equipBusca" placeholder="Buscar equipamento, código, setor" oninput="renderEquipamentos()" autocomplete="off">
+            <button class="btn-pri so-admin" onclick="formEquip(null)"><i class="fa-solid fa-plus"></i> Novo equipamento</button>
+        </div>
+        <div id="equipLista"></div>
+    </div>
+</section>
+
+<!-- ============ PERFIL > Equipamentos > Ficha ============ -->
+<section class="view view-sub" id="v-p-equip">
+    <button class="voltar" onclick="ir('p-equipamentos')"><i class="fa-solid fa-arrow-left"></i> Equipamentos</button>
+    <div id="equipFicha"></div>
 </section>
 
 <!-- ============ PERFIL > Estoque > Peça ============ -->
@@ -571,6 +590,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
 <script src="script.js"></script>
+<script src="equipamentos.js"></script>
 <script src="dev.js"></script>
 <script src="licenca.js"></script>
 <script src="pwa.js"></script>

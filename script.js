@@ -753,6 +753,8 @@ function cabecalho(nome) {
     if (nome === "perfil")     return ["Meu Perfil", u ? u.funcao : ""];
     if (nome === "p-equipe")   return ["Equipe", "Pessoas e acessos"];
     if (nome === "p-estoque")  return ["Estoque", "Almoxarifado"];
+    if (nome === "p-equipamentos") return ["Equipamentos", "Máquinas e equipamentos"];
+    if (nome === "p-equip") return [equipAtual() ? equipAtual().nome : "Equipamento", "Desenho e peças"];
     if (nome === "p-peca")     return ["Peça", (pecaAberta && estItem(pecaAberta)) ? estItem(pecaAberta).nome : "Estoque · almoxarifado"];
     if (nome === "p-compras")  return ["Compras", "Solicitações e pedidos"];
     if (nome === "p-empresa")  return ["Empresa", "Logo e nome"];
@@ -769,7 +771,7 @@ function cabecalho(nome) {
 function ir(nome) {
     if (!user()) return;   // sem sessão (tela de login) não troca de tela
     if (ehCompras() && ["inicio", "os", "calendario", "nova"].indexOf(nome) !== -1) nome = "p-compras";
-    if (nome.indexOf("p-") === 0 && !ehAdmin() && !(nome === "p-compras" && ehCompras()) && nome !== "p-estoque" && nome !== "p-peca") nome = "perfil";
+    if (nome.indexOf("p-") === 0 && !ehAdmin() && !(nome === "p-compras" && ehCompras()) && nome !== "p-estoque" && nome !== "p-peca" && nome !== "p-equipamentos" && nome !== "p-equip") nome = "perfil";
     viewAtual = nome;
 
     document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("ativa"); });
@@ -1975,6 +1977,8 @@ function renderMenuPerfil() {
 function renderSub() {
     if (viewAtual === "p-compras") { renderCompras(); return; }
     if (viewAtual === "p-peca")    { renderPeca(); return; }
+    if (viewAtual === "p-equipamentos") { renderEquipamentos(); return; }
+    if (viewAtual === "p-equip")        { renderEquipFicha(); return; }
     // O estoque é de leitura para todos (o técnico precisa pesquisar peças e
     // locais). Antes, esta função parava em `if (!ehAdmin()) return;` e o técnico
     // abria a tela de Estoque vazia, achando que o líder não havia cadastrado nada.
@@ -5455,7 +5459,7 @@ function renderPeca() {
     // Equipamentos (o app ainda não tem cadastro de equipamentos)
     h += '<div class="peca-sec">' +
         '<div class="peca-sec-t"><i class="fa-solid fa-gears"></i> Equipamentos que utilizam esta peça</div>' +
-        '<p class="peca-vazio">Nenhum equipamento vinculado ainda.</p>' +
+        equipQueUsamHTML(e.id) +
     '</div>';
 
     box.innerHTML = h;

@@ -423,6 +423,23 @@ async function sbSubirImagens() {
             var ul = await sbUpload(vl, "logo").catch(function () { return null; });
             if (ul && empresa.logo === vl) { empresa.logo = ul; mudou = true; }
         }
+
+        // Equipamentos: foto e desenho explodido vão para o Supabase (pasta equipamentos/<id>)
+        var eqs = Array.isArray(empresa.equipamentos) ? empresa.equipamentos.slice() : [];
+        var eqFalhou = false;
+        for (var d = 0; d < eqs.length && !eqFalhou && !sbAvisouBucket; d++) {
+            var eq = eqs[d];
+            if (!eq) continue;
+            var campos = ["foto", "desenho"];
+            for (var f = 0; f < campos.length; f++) {
+                var campo = campos[f];
+                if (!sbEhDataUrl(eq[campo])) continue;
+                var veq = eq[campo];
+                var ueq = await sbUpload(veq, "equipamentos/" + eq.id).catch(function () { return null; });
+                if (!ueq) { eqFalhou = true; break; }    // sem conexão agora: tenta no próximo envio
+                if (eq[campo] === veq) { eq[campo] = ueq; mudou = true; }
+            }
+        }
     } catch (e) {
         console.warn("Supabase (imagens):", e);
     }
