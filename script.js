@@ -353,6 +353,19 @@ function normalizar() {
     // sai=1: modo limpo para começar com outro cliente (ver RECOMEcar-com-outro-cliente.md).
     // Nesse modo o app não volta a mostrar as OS de exemplo, e toda lista de exemplo
     // que ainda existir na memória é descartada.
+    // CORREÇÃO: antes, com sai=1 a lista de OS era ZERADA a cada normalizar(), o que
+    // apagava as OS reais logo depois de salvar (e depois subia a exclusão para o banco).
+    // Agora só descarta quando ainda não existe nenhum membro real na equipe.
+    var temEquipeReal = (usuarios || []).some(function (u) {
+        return u && u.papel !== "dev" &&
+            !(usuarios.length === 4 && usuarios[0].nome === "Líder" && usuarios[1].nome === "André" &&
+              usuarios[2].nome === "Marcos" && usuarios[3].nome === "Carlos");
+    });
+    if (empresa.sai === 1 && temEquipeReal) {
+        // já tem equipe de verdade: o recomeço terminou, sai o modo limpo
+        empresa.sai = 0;
+        try { localStorage.removeItem("mc_limpo"); } catch (e) {}
+    }
     if (empresa.sai === 1) {
         ordens = [];
         eventos = [];
