@@ -12,7 +12,7 @@
 var SB_URL = "https://cdlxrucwybjgnrqmfdvf.supabase.co";
 var SB_KEY = "sb_publishable_tzVvSpi0c43fvZfm8InA-Q_27GR-cgZ";
 var SB_BUCKET = "fotos";
-var SB_VERSAO = 7;   // sobe quando este arquivo mudar (aparece em Dados e backup)
+var SB_VERSAO = 8;   // sobe quando este arquivo mudar (aparece em Dados e backup)
 
 /* ==========================================
    BANCO ESCOLHIDO NO APP (Perfil > Dados > Trocar o banco de dados)
@@ -614,8 +614,16 @@ async function sbEnviarTabelas() {
                 var lote = subir.slice(i, i + 5).map(function (x) {
                     return { id: String(x.id), data: x, updated_at: new Date().toISOString() };
                 });
-                var r = await sbChamar(function () { return sb.from(t).upsert(lote); });
+                var r = await sbChamar(function () { return sb.from(t).upsert(lote).select("id"); });
                 if (r.error) throw r.error;
+                // O banco só vale como "salvo" se devolveu as linhas gravadas. Sem isso, uma
+                // regra de permissão (RLS) podia aceitar em silêncio, a OS era marcada como
+                // enviada e na leitura seguinte sumia daqui como se outro aparelho a apagasse.
+                if (!Array.isArray(r.data) || r.data.length < lote.length) {
+                    var errG = new Error("O banco não confirmou a gravação da tabela " + t + " (confira as permissões/RLS: rode o supabase.sql)");
+                    errG.code = "SB_SEM_CONFIRMACAO";
+                    throw errG;
+                }
                 // marca o que já subiu: se falhar depois, não reenvia tudo de novo
                 lote.forEach(function (x) { sbSnap[t][x.id] = JSON.stringify(x.data); });
             }

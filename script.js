@@ -7486,6 +7486,22 @@ comBiblioteca(function () {
 abrirDB().then(function () {
     return sbCarregar();
 }).then(function (r) {
+    // Ao abrir o app só vinha o que estava no servidor: uma OS salva neste aparelho que
+    // não chegou ao banco era descartada na hora (e o salvar() do início gravava a lista
+    // sem ela). Agora as OS que só existem aqui são mantidas e sobem de novo.
+    return kvGet("ordens").then(function (loc) {
+        try {
+            if (r && Array.isArray(r[0]) && Array.isArray(loc)) {
+                var tem = {};
+                r[0].forEach(function (o) { if (o && o.id != null) tem[String(o.id)] = 1; });
+                loc.forEach(function (o) {
+                    if (o && typeof o === "object" && o.id != null && !tem[String(o.id)] && o.criadaPor != null) r[0].push(o);
+                });
+            }
+        } catch (e) {}
+        return r;
+    });
+}).then(function (r) {
     iniciarApp(r);
 }).catch(function (e) {
     // Se a leitura do servidor falhar de um jeito inesperado (servidor lento,
