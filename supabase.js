@@ -608,21 +608,7 @@ async function sbEnviarTabelas() {
             var atual = sbMapa(lista);
             var ant = sbSnap[t] || {};
             var subir = lista.filter(function (x) { return x && x.id != null && ant[String(x.id)] !== atual[String(x.id)]; });
-            /* Só apaga no servidor o que o app CONHECIA e sumiu daqui.
-               Antes: apagava todo ID que existisse no retrato e não estivesse na lista
-               local. Se a leitura do servidor não tivesse trazido alguma linha (leitura
-               lenta, tabela com erro, OS criada em outro aparelho), a OS era APAGADA
-               do banco sem ninguém pedir — era isso que fazia a OS "sumir sozinha".
-               Agora um registro só é apagado se o app já o tinha na memória (ordens,
-               usuarios, ...) e ele deixou de existir lá. */
-            var naMemoria = {};
-            sbLista(sbMemoria(t)).forEach(function (x) { if (x && x.id != null) naMemoria[String(x.id)] = 1; });
-            var apagar = Object.keys(ant).filter(function (id) {
-                if (atual[id] !== undefined) return false;      // ainda existe aqui
-                // sem a lista na memória não dá para saber se foi o usuário que apagou
-                if (!Array.isArray(sbMemoria(t))) return false;
-                return !!naMemoria[id];
-            });
+            var apagar = Object.keys(ant).filter(function (id) { return atual[id] === undefined; });
 
             for (var i = 0; i < subir.length; i += 5) {   // lote pequeno: OS com foto em base64 é pesada
                 var lote = subir.slice(i, i + 5).map(function (x) {
@@ -636,8 +622,6 @@ async function sbEnviarTabelas() {
             if (apagar.length) {
                 var d = await sbChamar(function () { return sb.from(t).delete().in("id", apagar); });
                 if (d.error) throw d.error;
-                // o que foi apagado sai do retrato: não tenta apagar de novo
-                apagar.forEach(function (id) { delete ant[id]; });
             }
             sbSnap[t] = atual;
         } catch (e) {
@@ -719,19 +703,6 @@ async function sbEnviar() {
    - apagada aqui e ainda não enviada        -> continua apagada
    - o resto                                 -> vale o servidor
 ========================================== */
-/* Lista que o app tem na memória agora (fonte da verdade do que o usuário vê). */
-function sbMemoria(t) {
-    try {
-        if (t === "ordens") return (typeof ordens !== "undefined") ? ordens : null;
-        if (t === "usuarios") return (typeof usuarios !== "undefined") ? usuarios : null;
-        if (t === "eventos") return (typeof eventos !== "undefined") ? eventos : null;
-        if (t === "avisos") return (typeof avisos !== "undefined") ? avisos : null;
-        if (t === "estoque") return (typeof estoque !== "undefined") ? estoque : null;
-        if (t === "compras") return (typeof compras !== "undefined") ? compras : null;
-    } catch (e) {}
-    return null;
-}
-
 function sbMesclar(srvLista, locLista, antes) {
     var srv = sbLista(srvLista), loc = sbLista(locLista);
     antes = antes || {};
@@ -750,8 +721,7 @@ function sbMesclar(srvLista, locLista, antes) {
     srv.forEach(function (s) {
         if (!s || s.id == null) return;
         var id = String(s.id), l = locMap[id], a = antes[id];
-        // Excluída aqui (estava no retrato e sumiu da lista local): respeita a exclusão.
-        if (a !== undefined && l === undefined) { pendente = true; return; }
+        if (a !== undefined && l === undefined) { pendente = true; return; }   // apagada aqui
         if (l !== undefined && a !== undefined && JSON.stringify(l) !== a) {   // editada aqui
             out.push(l); pendente = true; return;
         }
@@ -792,16 +762,6 @@ function sbCopiaSnap() {
 /* ==========================================
    BUSCAR MUDANÇAS DE OUTROS APARELHOS
 ========================================== */
-/* Leitura do servidor veio COMPLETA? Se alguma tabela de OS falhou, veio pela metade
-   ou o app está usando os dados do aparelho (plano B), a resposta não serve para
-   apagar registros da tela — só para acrescentar novidades. */
-function sbLeituraConfiavel(r) {
-    if (!r || !Array.isArray(r) || !sbOnline) return false;
-    if (typeof sbLento !== "undefined" && sbLento) return false;
-    try { if (sbTravaLida > 0) return false; } catch (e) {}
-    return true;
-}
-
 async function sbAtualizar() {
     if (!sb || sbOcupado) return;
     if (typeof user !== "function" || !user()) return;      // sem login, não sincroniza
@@ -833,29 +793,6 @@ async function sbAtualizar() {
     }
     var novaUsuarios = sbLista(r[1]);
     if (!novaUsuarios.length) return;                        // servidor vazio: não apaga a equipe
-
-    /* Leitura incompleta (tabela com erro, servidor lento, plano B): NÃO substitui a
-       lista da tela. Só acrescenta o que veio e ainda não existe aqui.
-       Era aqui que a OS criada há pouco "sumia": a lista era trocada pela versão do
-       servidor, que ainda não tinha aquela OS. */
-    if (!sbLeituraConfiavel(r)) {
-        var faltando = function (srv, loc) {
-            var tem = {};
-            sbLista(loc).forEach(function (x) { if (x && x.id != null) tem[String(x.id)] = 1; });
-            var add = sbLista(srv).filter(function (x) { return x && x.id != null && !tem[String(x.id)]; });
-            if (!add.length) return loc;
-            return sbLista(loc).concat(add);
-        };
-        ordens = faltando(r[0], ordens);
-        usuarios = faltando(novaUsuarios, usuarios);
-        eventos = faltando(r[3], eventos);
-        avisos = faltando(r[4], avisos);
-        estoque = faltando(r[6], estoque);
-        compras = faltando(r[7], compras);
-        try { renderTudo(); } catch (e) {}
-        return;
-    }
-
     ordens = mescla(r[0], ordens, antes.ordens);
     usuarios = mescla(novaUsuarios, usuarios, antes.usuarios);
     eventos = mescla(r[3], eventos, antes.eventos);

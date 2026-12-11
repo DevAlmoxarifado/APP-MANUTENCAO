@@ -2119,11 +2119,6 @@ button, .os, .card, .dia, .chip{ -webkit-user-select:none; user-select:none; }
 .lic-linha.aviso b{ color:#EF6C00; }
 .lic-linha.ruim{ background:#FDECEA; border-left-color:#E53935; }
 .lic-linha.ruim b{ color:#E53935; }
-
-/* Passo a passo da instalação (instalar no iPhone / Android) */
-.passo{ background:#F5F7FB; border-radius:12px; padding:10px 12px; margin:0 0 8px;
-        font-size:14px; line-height:1.45; color:#263238; }
-.passo b{ color:var(--azul); }
 .lic-barra{ height:8px; border-radius:6px; background:#E0E6EF; margin-top:8px; overflow:hidden; }
 .lic-barra i{ display:block; height:100%; background:#2E7D32; border-radius:6px; }
 .lic-barra.aviso i{ background:#EF6C00; }
@@ -2133,72 +2128,6 @@ button, .os, .card, .dia, .chip{ -webkit-user-select:none; user-select:none; }
     font-size:12.5px; line-height:1.45; margin-top:4px;
 }
 .lic-resumo i{ margin-right:6px; }
-
-/* ---------- Liberar sem código: confirmação visual ---------- */
-
-/* Linha horizontal: campo "Meses" + botão "Aplicar" lado a lado */
-.lib-linha{ display:flex; align-items:flex-end; gap:10px; }
-.lib-campo{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
-.lib-campo span{ font-size:12px; font-weight:700; color:#00695C; padding-left:2px; }
-.lib-campo input{
-    width:100%; box-sizing:border-box; padding:12px 14px; font-size:16px; font-weight:700;
-    border:2px solid #CFE0D8; border-radius:12px; background:#fff; color:#263238;
-    text-align:center; outline:none; -moz-appearance:textfield;
-}
-.lib-campo input:focus{ border-color:#00897B; box-shadow:0 0 0 3px rgba(0,137,123,.15); }
-.lib-campo input.invalido{ border-color:#E53935; background:#FDECEA; }
-/* tira as setinhas de número no Chrome/Safari */
-.lib-campo input::-webkit-outer-spin-button,
-.lib-campo input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
-.lib-linha .btn-pri{
-    flex:0 0 auto; width:auto !important; margin:0 !important;
-    padding:12px 20px; height:auto; white-space:nowrap;
-}
-
-/* Atalhos rápidos (7, 15, 30 dias, 1 ano): só preenchem o campo */
-.lib-atalhos{ display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
-.lib-atalhos .btn-sec{
-    flex:1 1 0; width:auto !important; margin:0 !important;
-    padding:8px 6px; font-size:12.5px; border-radius:10px; white-space:nowrap;
-}
-
-/* Botão que acabou de ser usado: fica verde com o check por alguns segundos */
-@keyframes liberouPulso{
-    0%   { transform:scale(1);    box-shadow:0 0 0 0 rgba(46,125,50,.55); }
-    55%  { transform:scale(1.06); box-shadow:0 0 0 12px rgba(46,125,50,0); }
-    100% { transform:scale(1);    box-shadow:0 0 0 0 rgba(46,125,50,0); }
-}
-.btn-pri.liberou, .btn-sec.liberou{
-    background:#2E7D32 !important; color:#fff !important;
-    animation:liberouPulso .7s ease-out 2;
-}
-.btn-pri:disabled, .btn-sec:disabled{ opacity:.75; }
-
-/* Faixa verde que aparece logo abaixo dos botões confirmando o que foi feito */
-@keyframes liberouEntra{
-    0%   { opacity:0; transform:translateY(-8px) scale(.97); }
-    100% { opacity:1; transform:translateY(0) scale(1); }
-}
-.liberou-box{
-    display:flex; align-items:center; gap:10px;
-    background:#E8F5E9; border-left:4px solid #2E7D32; border-radius:12px;
-    padding:10px 12px; margin-top:10px;
-    animation:liberouEntra .28s ease-out;
-}
-.liberou-box .liberou-ico{
-    width:30px; height:30px; flex:none; border-radius:50%;
-    background:#2E7D32; color:#fff; display:flex; align-items:center; justify-content:center;
-    font-size:14px;
-}
-.liberou-box b{ display:block; font-size:13.5px; color:#1B5E20; }
-.liberou-box small{ display:block; font-size:12px; color:#33691E; margin-top:2px; line-height:1.4; }
-
-/* Linha "Licença até ..." que também pisca quando muda */
-@keyframes valorMudou{
-    0%   { background:#C8E6C9; }
-    100% { background:transparent; }
-}
-.valor-mudou{ animation:valorMudou 1.6s ease-out; border-radius:6px; }
 /* Lista de preços em linhas (mesmo formato do painel do DEV) */
 .lic-precos{ display:flex; flex-direction:column; gap:6px; margin:10px 0 12px; }
 .lic-item{
@@ -3180,3 +3109,29 @@ body.folha-aberta{ overflow:hidden; }
     font-size:13.5px; cursor:pointer;
 }
 .login-dev:active{ opacity:1; }
+
+
+/* Botão de editar perfil ao lado do nome */
+.perfil-nome-linha{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+}
+.perfil-nome-linha h2{ margin:0; }
+.btn-editar-nome{
+    width:32px;
+    height:32px;
+    flex:0 0 32px;
+    border:none;
+    border-radius:50%;
+    background:#E3ECFA;
+    color:var(--azul);
+    font-size:13px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    transition:background .15s, transform .1s;
+}
+.btn-editar-nome:active{ transform:scale(.92); background:#CFE0F8; }
