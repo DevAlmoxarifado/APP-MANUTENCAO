@@ -3067,15 +3067,11 @@ function abrirOS(id) {
     h += elogioHTML(o, adm);
 
     if (adm) {
-        if (o.origem === "designada") {
-            h += '<div class="sheet-acoes">' +
-                 '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
-                 '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> Excluir</button></div>';
-        } else {
-            h += '<div class="sheet-acoes">' +
-                 '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
-                 '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> Excluir relatório</button></div>';
-        }
+        var elogiar = elogiarBtnHTML(o);
+        var lblExcluir = (o.origem === "designada" || elogiar) ? "Excluir" : "Excluir relatório";
+        h += '<div class="sheet-acoes' + (elogiar ? ' tres' : '') + '">' + elogiar +
+             '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
+             '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> ' + lblExcluir + '</button></div>';
     } else if (o.origem === "designada") {
         if (souEu && o.status === "aguardando") {
             h += '<div class="sheet-acoes um"><button class="btn-pri" onclick="aceitarOS(' + o.id + ')"><i class="fa-solid fa-circle-check"></i> Aceitar OS</button></div>';
@@ -4651,7 +4647,14 @@ function elogioHTML(o, adm) {
             '<div class="elogio-tx"><small>Elogio de ' + esc(nomeDe(o.elogio.de)) + '</small><b>' + esc(o.elogio.msg) + '</b></div>' +
             (adm ? '<button class="elogio-ed" onclick="abrirElogio(' + o.id + ')" aria-label="Alterar elogio"><i class="fa-solid fa-pen"></i></button>' : "") + '</div>';
     }
-    return adm ? '<button class="btn-sec cheio elogiar" onclick="abrirElogio(' + o.id + ')"><i class="fa-solid fa-star"></i> Elogiar ' + esc(t.nome) + '</button>' : "";
+    return "";
+}
+
+function elogiarBtnHTML(o) {
+    if (!ehAdmin() || o.status !== "final" || o.elogio) return "";
+    var t = userPorId(o.tecId);
+    if (!t || t.papel !== "tecnico") return "";
+    return '<button class="btn-sec" onclick="abrirElogio(' + o.id + ')"><i class="fa-solid fa-star"></i> Elogiar</button>';
 }
 
 function abrirElogio(id) {

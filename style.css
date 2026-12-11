@@ -1159,6 +1159,9 @@ body.lic-bloqueada #login.on{ display:block !important; z-index:10000 !important
 .sheet .btn-desab{ background:#ECEFF1; color:#90A4AE; box-shadow:none; }
 .sheet-acoes.um{ grid-template-columns:1fr; }
 .sheet-acoes + .sheet-acoes{ margin-top:10px; }
+.sheet-acoes.tres{ grid-template-columns:repeat(3,1fr); }
+.sheet-acoes.tres button{ padding:12px 6px; font-size:14px; min-width:0; }
+.sheet-acoes.tres i{ margin-right:4px; }
 
 /* ==========================================
    EQUIPE
