@@ -1577,13 +1577,18 @@ function renderInicio() {
     $("alertaBanner").innerHTML = banner;
     $("alertaBanner").style.display = banner ? "block" : "none";
 
+    // OS que já aparecem nos blocos de cima: a lista de baixo não repete
+    var jaMostradas = {};
+
     // Bloco de destaque: todos veem o que está esperando aceite (técnico dono tem o botão Aceitar)
     var dest = "";
     if (adm) {
         var atr = ordens.filter(atrasada).sort(porId).slice(0, 3);
+        atr.forEach(function (o) { jaMostradas[o.id] = true; });
         if (atr.length) dest = '<h2 class="alerta-titulo" style="margin-bottom:12px"><i class="fa-solid fa-triangle-exclamation"></i> Atrasadas</h2>' + atr.map(htmlOS).join("");
     } else {
         var parAceitar = ordens.filter(function (o) { return o.origem === "designada" && o.status === "aguardando"; }).sort(porId);
+        parAceitar.slice(0, 3).forEach(function (o) { jaMostradas[o.id] = true; });
         if (parAceitar.length) dest = '<h2 style="margin-bottom:12px">🔔 Não iniciadas (aguardando aceite)</h2>' + parAceitar.slice(0, 3).map(htmlOS).join("") +
             '<div class="bloco-topo"><a onclick="filtrarOS(\'aguardando\')">Ver todas</a></div>';
     }
@@ -1591,6 +1596,7 @@ function renderInicio() {
     $("blocoDestaque").style.display = dest ? "block" : "none";
 
     var campo = ordens.filter(function (o) { return o.origem === "campo"; }).sort(porId).slice(0, 3);
+    campo.forEach(function (o) { jaMostradas[o.id] = true; });
     if (campo.length) {
         $("blocoCampo").innerHTML = '<div class="bloco-topo"><h2>📷 Relatórios de campo</h2><a onclick="filtrarOS(\'campo\')">Ver todos</a></div>' + campo.map(htmlOS).join("");
         $("blocoCampo").style.display = "block";
@@ -1601,6 +1607,7 @@ function renderInicio() {
 
     // O que a equipe está executando agora (todos veem; só o dono pode editar)
     var eq = ordens.filter(function (o) { return o.status === "andamento" && o.tecId !== sessao; }).sort(porId).slice(0, 3);
+    eq.forEach(function (o) { jaMostradas[o.id] = true; });
     if (eq.length) {
         $("blocoEquipe").innerHTML = '<div class="bloco-topo"><h2>🔧 Em andamento na equipe</h2><a onclick="filtrarOS(\'andamento\')">Ver todas</a></div>' + eq.map(htmlOS).join("");
         $("blocoEquipe").style.display = "block";
@@ -1609,9 +1616,12 @@ function renderInicio() {
         $("blocoEquipe").style.display = "none";
     }
 
-    $("tituloRecentes").textContent = adm ? "Últimas ordens" : "Últimas ordens (minhas)";
-    $("listaRecentes").innerHTML = listaHTML(base.slice().sort(porId).slice(0, 5),
-        adm ? "Nenhuma OS ainda. Toque no + para criar." : "Você ainda não tem OS. Toque no + para registrar um serviço.");
+    var recentes = base.filter(function (o) { return !jaMostradas[o.id]; }).sort(porId).slice(0, 5);
+    $("tituloRecentes").textContent = adm ? "Outras ordens recentes" : "Minhas outras ordens";
+    var vazio = base.length
+        ? "Todas as ordens recentes já aparecem acima."
+        : (adm ? "Nenhuma OS ainda. Toque no + para criar." : "Você ainda não tem OS. Toque no + para registrar um serviço.");
+    $("listaRecentes").innerHTML = listaHTML(recentes, vazio);
 }
 
 /* ----- Ordens ----- */
