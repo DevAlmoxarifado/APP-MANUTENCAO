@@ -3306,3 +3306,14 @@ body.folha-aberta{ overflow:hidden; }
 .cad-duo .cad-foto-troca{ right:6px; bottom:6px; font-size:11px; padding:5px 8px; }
 .cad-duo .cad-foto-x{ right:6px; top:6px; }
 .cad-duo .cad-sec-t{ margin-bottom:8px; }
+
+
+/* Desenho explodido: cabe na tela no celular e no computador.
+   O quadro encolhe até o tamanho da imagem, então as marcas (em %) continuam no lugar certo. */
+.eq-desenho{ width:fit-content; max-width:100%; margin:8px auto 0; }
+.eq-desenho img{ width:auto; max-width:100%; height:auto; max-height:min(62vh,520px); margin:0 auto; }
+.eq-desenho.marcando img{ max-height:min(78vh,720px); }
+@media (max-width:520px){
+    .eq-desenho img{ max-height:55vh; }
+    .eq-desenho.marcando img{ max-height:70vh; }
+}

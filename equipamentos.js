@@ -71,6 +71,11 @@ function abrirFolha(h) {
     document.body.classList.add("folha-aberta");
 }
 
+function verDesenhoEquip(id) {
+    var q = equipDe(id);
+    if (q && q.desenho) verFoto(q.desenho);
+}
+
 function verFotoEquip(id) {
     var q = equipDe(id);
     if (q && q.foto) verFoto(q.foto);
@@ -164,7 +169,7 @@ function renderEquipFicha() {
         h += '<p class="peca-vazio">Nenhum desenho cadastrado.' + (adm ? " Toque em Adicionar desenho." : "") + '</p>';
     }
     if (adm) {
-        h += '<div class="eq-acoes"><button class="btn-sec" onclick="escolherImagemEquip(\'desenho\', ' + q.id + ')">' +
+        h += '<div class="eq-acoes">' + (q.desenho ? '<button class="btn-sec" onclick="verDesenhoEquip(' + q.id + ')"><i class="fa-solid fa-magnifying-glass-plus"></i> Ampliar desenho</button>' : '') + '<button class="btn-sec" onclick="escolherImagemEquip(\'desenho\', ' + q.id + ')">' +
              '<i class="fa-solid fa-image"></i> ' + (q.desenho ? "Trocar desenho" : "Adicionar desenho") + '</button></div>';
     }
     h += '</div>';
