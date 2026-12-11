@@ -4050,18 +4050,26 @@ function toggleRankInfo() {
 /* Quadro com as regras completas do ranking (aberto pelo botão (i)) */
 function rankInfoHTML() {
     return '<div class="rank-info-box">' +
-        '<b>Pontos por OS finalizada</b>' +
+        '<b class="rk-sec">Pontos por OS finalizada</b>' +
+        '<p>Cada OS finalizada vale <b>10 pontos</b>. Estes bônus somam:</p>' +
         '<ul>' +
-        '<li>10 pontos por OS finalizada</li>' +
-        '<li>+5 se a OS foi entregue no prazo</li>' +
-        '<li>+3 com fotos de antes e depois</li>' +
-        '<li>+2 com relatório preenchido (OS designada pelo líder)</li>' +
-        '<li>+5 quando o líder elogia a OS</li>' +
-        '<li><b>Atraso:</b> −2 pontos por dia depois do prazo, até 5 dias por OS (máx. −10). Conta mesmo com a OS ainda aberta.</li>' +
+        '<li><b>+5</b> entregue no prazo</li>' +
+        '<li><b>+3</b> com fotos de antes e depois</li>' +
+        '<li><b>+2</b> com relatório preenchido (OS do líder)</li>' +
+        '<li><b>+5</b> quando o líder elogia a OS</li>' +
         '</ul>' +
-        '<p><b>Semana:</b> de segunda a domingo. O ranking recomeça toda segunda-feira. Quem termina em 1º ganha 1 semana vencida.</p>' +
-        '<p><b>Mês:</b> quem termina em 1º é o campeão do mês.</p>' +
-        '<p><b>Empate:</b> vale o maior número de OS finalizadas. Se continuar empatado, a ordem é alfabética. No título da semana, empate em pontos e em OS divide o título.</p>' +
+        '<p><b>Atraso:</b> perde <b>2 pontos por dia</b> depois do prazo, até 10 pontos por OS. Isso vale mesmo com a OS ainda aberta.</p>' +
+        '<b class="rk-sec">Semana e mês</b>' +
+        '<ul>' +
+        '<li><b>Semana:</b> de segunda a domingo. Toda segunda o ranking recomeça do zero. Quem termina em 1º ganha 1 semana vencida.</li>' +
+        '<li><b>Mês:</b> quem termina em 1º é o campeão do mês.</li>' +
+        '</ul>' +
+        '<b class="rk-sec">Empate</b>' +
+        '<ul>' +
+        '<li>Quem tem mais OS finalizadas fica na frente.</li>' +
+        '<li>Se continuar empatado, a ordem é alfabética.</li>' +
+        '<li>No título da semana, quem empata em pontos e em OS divide o título.</li>' +
+        '</ul>' +
         '</div>';
 }
 
@@ -4136,7 +4144,6 @@ function renderRanking() {
         var antIni = addDias(ini, -7), venc = vencedoresSemana(antIni);
         if (venc.length) h += '<p class="dica" style="margin:12px 0 0">👑 Campeão da semana passada: <b>' +
             venc.map(function (x) { return esc(x.u.nome); }).join(", ") + '</b> (' + venc[0].pts + ' pts)</p>';
-        h += '<p class="dica" style="margin:8px 0 0">O ranking recomeça toda segunda-feira. Quem termina a semana em 1º lugar ganha <b>1 ponto de semana vencida</b>, que conta para as conquistas lendárias.</p>';
         var eu = user();
         if (eu && eu.papel === "tecnico") {
             var ns = statsTec(eu.id).semanas;
@@ -4148,7 +4155,6 @@ function renderRanking() {
     } else {
         h += '<p class="dica" style="margin:12px 0 0">Você está vendo um mês já fechado. Use as setas ou a lista para ver outros meses.</p>';
     }
-    h += '<p class="dica" style="margin:8px 0 0">Toque em alguém para ver as conquistas.</p>';
     box.innerHTML = h;
 }
 

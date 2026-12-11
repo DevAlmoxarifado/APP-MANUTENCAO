@@ -3134,6 +3134,9 @@ body.folha-aberta{ overflow:hidden; }
 .rank-info-box b{ color:var(--azul); }
 .rank-info-box ul{ margin:6px 0 8px 18px; padding:0; }
 .rank-info-box p{ margin:6px 0 0; }
+.rank-info-box .rk-sec{ display:block; margin-top:12px; font-size:13px; }
+.rank-info-box .rk-sec:first-child{ margin-top:0; }
+.rank-info-box li{ margin:4px 0; }
 
 
 /* Botão "Acesso do DEV" na tela de login — hoje ESCONDIDO (display:none no HTML):
