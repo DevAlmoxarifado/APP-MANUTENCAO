@@ -396,11 +396,18 @@ até a renovação. O líder vê os dias que faltam e pode contratar mais meses.
   `licDiasRestantes()` devolve negativo quando venceu e `null` sem licença.
 - **Teste de 15 dias por líder** (`LIC_TESTE_DIAS`): ao entrar pela primeira vez, um
   líder (`papel === "admin"`) ganha `usuarios[i].teste = { de, ate }` (15 dias). O teste
-  vale como licença: `licSituacao()`/`licDiasRestantes()` olham a licença paga e, se não
-  houver, o teste do líder logado; `licPaga()` diz se é licença paga. Regra: **um teste
-  por app** — `licIniciarTeste()` só começa se nenhum usuário já tem `teste.de`; ou seja,
+  vale como licença **para a equipe inteira**: `licTesteDaEquipe()` /
+  `licTesteEquipeAtivo()` / `licTesteEquipeAte()` acham o teste válido de qualquer líder e
+  `licAtiva()` libera técnicos e compras enquanto ele durar (`licDiasRestantes()` e
+  `licSituacao()` também usam o teste da equipe quando o usuário logado não é líder).
+  `licPaga()` diz se é licença paga. Regra: **um teste por app** —
+  `licIniciarTeste()` só começa se nenhum usuário já tem `teste.de`; ou seja,
   líder criado depois (pelo DEV em Equipe) não ganha outro. O DEV apaga o histórico em
-  Ferramentas DEV > Licença do cliente > "Apagar o teste" (`devLicZerarTeste`).
+  Ferramentas DEV > Licença do cliente > "Apagar o teste" (`devLicZerarTeste`) e pode
+  estender o teste com `devLicEstenderTeste(15|30)` (botões "+15/+30 dias de teste"),
+  sem gerar código. O cartão `#licCard` do técnico mostra só os dias que restam do teste
+  da equipe (sem preços/botões de compra); a tela de bloqueio do técnico manda falar com
+  o líder.
   `licIniciarTeste` roda em `iniciarSessao` **antes** de `licConferir`, e ao começar limpa
   `mc_limpo` (senão o `empresa.sai = 1` do banco novo bloqueava na hora).
 - **Bloqueio**: `licConferir(quem)` põe a classe `lic-bloqueada` no `<body>` (esconde
@@ -461,6 +468,113 @@ conseguia entrar**, nem o DEV, para renovar. Agora:
 - **Líder não cria conta DEV**: `PAPEIS`/`#eqPapel` não têm `dev`, e
   `addTecnico`/`salvarEditor`/`removerTecnico` recusam conta DEV quando quem age não é
   DEV. A única porta é o Portão do DEV (código) ou o DEV logado.
+
+## Liberar sem código: campo de meses livre (v43)
+
+Os botões fixos "+1 mês / +3 meses / +12 meses" foram trocados por **um campo onde o DEV
+digita a quantidade** e um botão **Aplicar**, lado a lado (classe `.lib-linha`, com
+`.lib-campo` para o input e `.btn-pri` estreito à direita).
+
+- `devLibMesesDigitados()` lê e valida o campo (vazio ou 0 → não aplica; teto de 1200 meses).
+- `devLibConferirDigito()` roda no `oninput`: **prévia em tempo real** ("Liberando 5 meses
+  (150 dias) o cliente fica liberado até DD/MM/AAAA, com N dias pela frente") e desabilita
+  o Aplicar quando o campo está vazio/zero. Enter no campo também aplica.
+- `devLibAplicar()` chama `devLicLiberar(meses, botao)`, que mantém o efeito verde
+  (`.liberou` + `liberouPulso`), vira "✔ Aplicado" por 1,8 s e mostra a faixa `.liberou-box`.
+  O botão agora também aceita a classe `liberou` (antes era só `.btn-sec`).
+- `devLibTexto(meses)` centraliza o singular/plural ("1 mês" / "7 meses").
+- `licLiberarDireto` não limita mais a 12 meses (era `Math.min(12, ...)`); agora aceita até
+  1200. O limite de 12 continua valendo só para **código de licença** (`devLicGerar`).
+- `input type=number` com `inputmode=numeric`, sem as setinhas
+  (`::-webkit-inner-spin-button`), borda teal no foco e vermelha em `.invalido`.
+
+## Liberar sem código: confirmação visual (v42)
+
+Problema: ao tocar em "+1 mês" (painel DEV > Licença do cliente), o painel era redesenhado
+com `abrirDevLicencas()` na hora e o `toast` aparecia junto do piscar da tela. Não dava
+para saber se o mês entrou nem até quando o cliente ficou liberado.
+
+`devLicLiberar(meses, botao)` agora:
+
+1. mostra a **situação atual** antes dos botões (`.lic-linha` com "Liberado até DD/MM/AAAA",
+   dias restantes e barra de proporção) — id `devLicSituacao`;
+2. no botão tocado: classe `.liberou` (verde + `@keyframes liberouPulso`), vira
+   "✔ Aplicado" e fica `disabled` por 1,8 s;
+3. uma faixa verde `#devLibAviso` (`.liberou-box`, `@keyframes liberouEntra`) confirma
+   "+N meses aplicado", a data final, os dias restantes e o ganho de dias;
+4. o resumo de dias é atualizado no lugar com `valor-mudou` (pisca em verde), sem fechar
+   a janela;
+5. `toast("Liberado até DD/MM/AAAA ✔")` continua como reforço.
+
+Como os meses somam ao que resta, o ganho mostrado é `depois - antes` (ex.: 30 dias
+restantes + 12 meses → 390 dias, "+360 dias"). Removido o `abrirDevLicencas()` que
+recarregava o painel inteiro.
+
+## Instalação no iPhone / Android (v41)
+
+O app é um **PWA**: o mesmo site instala em todas as plataformas. O Android mostra a
+janela do sistema (`beforeinstallprompt`); o **iOS não tem essa API** — instalar no
+iPhone é sempre manual, pelo Safari. Correções em `index.html`, `pwa.js` e `style.css`:
+
+1. `apple-touch-icon` agora tem `sizes="180x180"` (sem o tamanho o iOS às vezes ignora
+   o ícone e usa um print da tela).
+2. `apple-mobile-web-app-status-bar-style` mudou de `black-translucent` para `default`:
+   com `black-translucent` o topo do app ficava **por baixo** da barra do iPhone.
+3. `pwaIOSOutroNavegador()`: detecta Chrome/Firefox/Instagram/WhatsApp no iPhone (e
+   navegador embutido) e avisa que só o **Safari** instala.
+4. `pwaPassoAPassoIOS()`: janela com os 3 passos (Compartilhar → Adicionar à Tela de
+   Início → Adicionar) e botão "Copiar endereço" (`pwaCopiarEndereco`) quando o usuário
+   está no navegador errado. CSS: classe `.passo`.
+5. `pwaRender()` mostra botão de ajuda também no Android/computador ("Não encontrei:
+   ver ajuda") em vez de só um texto quando o evento de instalação não aparece.
+
+O `manifest.webmanifest` já estava correto (`display: standalone`, `start_url` e
+`scope` com `./`). Não há como instalar no iPhone sem passar pelo Safari.
+
+## Avisos e notificações (v40)
+
+Sintoma: os avisos do celular "não funcionavam". Causas e correções:
+
+1. **`new Notification()` não funciona em app instalado** (Chrome/Safari bloqueiam).
+   `mostrarNotif(t, b, tag, dados)` agora entrega pelo `serviceWorker.ready` →
+   `reg.showNotification(...)`, com `new Notification` só como plano B. Antes o envio
+   pelo worker dependia de `navigator.serviceWorker.controller` existir, o que falha na
+   primeira visita e em aparelhos com cache velho.
+2. **Permissão negada não tinha saída**: `ativarAvisos()` ignorava `permission === "denied"`
+   (o navegador não pergunta de novo). Agora chama `alertaAvisosBloqueados()`, que ensina o
+   caminho no cadeado. O painel `abrirAlertas()` mostra botão vermelho "Avisos bloqueados —
+   como liberar" nesse caso, e um aviso de texto quando o navegador não suporta.
+3. **Nunca pedia permissão no primeiro uso**: agora `pedirPermissaoAvisos()` roda no primeiro
+   toque do usuário (exigência dos navegadores) e, ao conceder, já mostra os pendentes.
+4. **Notificação repetida por OS**: cada aviso leva `tag = "packia-os-<id>"`, então a mesma
+   OS substitui o aviso anterior na barra em vez de acumular.
+5. **Toque na notificação abria só o Início**: `mostrarNotif` manda `data.osId`, o `sw.js`
+   repassa `postMessage({tipo:"abrirOS", id})` e o `script.js` ouve e chama `abrirOS(id)`.
+6. `notificarSistema(forcar)` — `forcar = true` mostra o que está pendente mesmo já avisado
+   (usado ao ativar a permissão e no botão de teste).
+
+`sw.js` passou para `VERSAO = "manutencao-v48"`.
+
+## OS que "apagavam sozinhas" (v39)
+
+Três defeitos se somavam quando a equipe usava dois ou mais celulares:
+
+1. **ID repetido**: a OS nova usava `proximoId(ordens)`, calculado só com a lista do
+   aparelho. Dois celulares sorteavam o mesmo número e a OS de um sobrescrevia a do
+   outro. Agora `novoIdOS()` (script.js) nasce do relógio (`Date.now()`), sempre maior
+   que o maior ID existente e sem colidir. Usado em `salvarOS`.
+2. **Envio apagava o que não subiu**: `sbEnviarTabelas` (supabase.js) apagava no banco
+   todo ID que estava no retrato (`sbSnap`) e não estava na lista local — inclusive OS
+   que o app nem tinha lido. Agora só apaga o que o app **tinha na memória**
+   (`sbMemoria(t)`) e sumiu de lá; registro desconhecido nunca é apagado.
+3. **Leitura incompleta trocava a lista**: `sbAtualizar` substituía `ordens` pela
+   versão do servidor mesmo quando a leitura caiu no plano B / veio pela metade. Agora
+   `sbLeituraConfiavel(r)` decide: leitura duvidosa só **acrescenta** novidades e nunca
+   remove o que está na tela.
+
+Diagnóstico: Perfil > Dados e backup > Conexão com o banco (mostra "OS ainda não
+enviadas" em `sbPendentes()`). `supabase.sql` ganhou o bloco que liga `ordens`,
+`avisos` e `eventos` na publicação `supabase_realtime`.
 
 ## Preço da mensalidade e cartão de licença (v38)
 

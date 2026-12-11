@@ -200,6 +200,25 @@ function proximoId(lista) {
     return lista.length ? Math.max.apply(null, lista.map(function (x) { return x.id; })) + 1 : 1;
 }
 
+/* ID de OS que NUNCA repete.
+   Antes a OS nova usava proximoId(ordens), calculado só com a lista DESTE aparelho.
+   Com a equipe usando dois ou mais celulares, o mesmo número era sorteado nos dois:
+   a OS criada num aparelho sobrescrevia (e "apagava") a do outro no servidor.
+   Agora o ID nasce do relógio (seguro entre aparelhos) e ainda foge de qualquer
+   número já usado. */
+function novoIdOS() {
+    var maior = 0;
+    (ordens || []).forEach(function (o) {
+        var n = Number(o && o.id);
+        if (isFinite(n) && n > maior) maior = n;
+    });
+    var id = Math.max(Date.now(), maior + 1);
+    var usados = {};
+    (ordens || []).forEach(function (o) { if (o && o.id != null) usados[String(o.id)] = 1; });
+    while (usados[String(id)]) id++;
+    return id;
+}
+
 function tecnicos() {
     return usuarios.filter(function (u) { return u.papel === "tecnico"; });
 }
@@ -677,7 +696,9 @@ function iniciarSessao(id) {
             try { localStorage.removeItem("mc_limpo"); } catch (e) {}
         }
     }
-    // Licença vencida: o cliente não entra (o DEV e o Portão do DEV seguem)
+    // Licença vencida: o cliente não entra (o DEV e o Portão do DEV seguem).
+    // Durante o teste de 15 dias do líder, a equipe inteira entra normalmente
+    // (licConferir consulta o teste da equipe em licAtiva()).
     if (typeof licConferir === "function" && licConferir(userPorId(id))) {
         try { localStorage.removeItem("mc_sessao"); } catch (e) {}
         sessao = null;
@@ -1280,6 +1301,10 @@ function abrirAlertas() {
 
     if ("Notification" in window && Notification.permission === "default") {
         h += '<button class="btn-ativar" onclick="ativarAvisos()"><i class="fa-solid fa-bell"></i> Ativar avisos no celular</button>';
+    } else if ("Notification" in window && Notification.permission === "denied") {
+        h += '<button class="btn-ativar" style="background:#8B1E1E" onclick="alertaAvisosBloqueados()"><i class="fa-solid fa-bell-slash"></i> Avisos bloqueados — como liberar</button>';
+    } else if (!("Notification" in window)) {
+        h += '<p class="dica" style="margin:0 0 10px">Este navegador não mostra avisos do sistema. O sino do app avisa tudo por aqui.</p>';
     }
 
     h += '<div id="notifLista">';
@@ -1388,31 +1413,117 @@ var notifBloq = false;
 })();
 
 function ativarAvisos() {
+    if (!("Notification" in window)) { toast("Este navegador não mostra avisos do sistema. O sino do app continua funcionando."); return; }
+    if (Notification.permission === "denied") {
+        alertaAvisosBloqueados();
+        return;
+    }
     try {
-        Notification.requestPermission().then(function (p) {
-            toast(p === "granted" ? "Avisos ativados ✔" : "Permissão não concedida");
-            abrirAlertas();
-            if (p === "granted") notificarSistema();
-        });
+        var p = Notification.requestPermission(function (r) { respostaAvisos(r); });
+        if (p && typeof p.then === "function") p.then(respostaAvisos).catch(function () {});
     } catch (e) { toast("Este navegador não suporta avisos"); }
 }
 
-function mostrarNotif(t, b) {
-    var op = { body: b, icon: "icons/icon-192.png", badge: "icons/icon-192.png" };
-    // No celular (app instalado) o aviso precisa sair pelo service worker
-    try {
-        if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-            navigator.serviceWorker.ready
-                .then(function (r) { return r.showNotification(t, op); })
-                .catch(function () { try { new Notification(t, op); } catch (e) {} });
-            return;
-        }
-    } catch (e) {}
-    try { new Notification(t, op); } catch (e) {}
+function respostaAvisos(p) {
+    if (p === "granted") {
+        toast("Avisos ativados ✔");
+        notificarSistema(true);      // mostra na hora o que está pendente
+    } else if (p === "denied") {
+        alertaAvisosBloqueados();
+    } else {
+        toast("Permissão não concedida");
+    }
+    abrirAlertas();
 }
 
-function notificarSistema() {
-    if (!user() || !("Notification" in window) || Notification.permission !== "granted") return;
+/* A permissão já foi negada antes: o navegador NÃO pergunta de novo por código.
+   O único caminho é o cadeado/ícone do site nas configurações do navegador. */
+function alertaAvisosBloqueados() {
+    pedirConfirmacao({
+        ic: "fa-bell-slash", tipo: "azul", titulo: "Avisos bloqueados",
+        sim: "Entendi", nao: "Fechar",
+        texto: 'O navegador está <b>bloqueando</b> os avisos deste app e não pergunta de novo sozinho.<br><br>' +
+               '<b>No celular:</b> toque no cadeado ao lado do endereço &gt; Permissões &gt; Notificações &gt; Permitir.<br>' +
+               '<b>No computador:</b> clique no cadeado ao lado do endereço &gt; Notificações &gt; Permitir.<br><br>' +
+               'Depois feche e abra o app. Enquanto isso, o <b>sino do app</b> continua mostrando todos os avisos.'
+    });
+}
+
+/* ==========================================
+   AVISOS NO CELULAR (notificação do sistema)
+
+   Dois cuidados que faltavam:
+   1. Cada OS virava um aviso só no dia: a "tag" é o que amarra a notificação a uma
+      OS, então a mesma OS atualizando ("vence hoje" → "atrasada") substitui o aviso
+      anterior em vez de encher a barra do celular.
+   2. No celular com o app instalado, `new Notification(...)` NÃO funciona (o Chrome
+      e o Safari bloqueiam para não gastar bateria). Por isso o aviso tem de sair pelo
+      service worker — era o motivo de "não aparecer nada" no celular.
+   ========================================== */
+
+// Mostra um aviso do sistema. Devolve true quando conseguiu entregar.
+// `dados` vai junto da notificação: é o que permite abrir a OS certa ao tocar nela.
+function mostrarNotif(t, b, tag, dados) {
+    var op = {
+        body: b,
+        icon: "icons/icon-192.png",
+        badge: "icons/icon-192.png",
+        tag: tag || "packia-aviso",
+        renotify: false,
+        silent: false,
+        data: dados || {}
+    };
+    var jaTentou = false;
+
+    // 1) Caminho do celular/app instalado: service worker
+    try {
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.ready.then(function (reg) {
+                if (!reg || !reg.showNotification) { direto(); return; }
+                reg.showNotification(t, op).catch(function () { direto(); });
+            }).catch(function () { direto(); });
+            // se o service worker não responder em 2 s (aparelho antigo), usa o direto
+            setTimeout(function () { if (!jaTentou) { jaTentou = true; } }, 2000);
+            return true;
+        }
+    } catch (e) {}
+
+    function direto() {
+        jaTentou = true;
+        try {
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+            new Notification(t, op);
+        } catch (e) {}
+    }
+    direto();
+    return true;
+}
+
+// O navegador deixa pedir a permissão só depois de um toque do usuário.
+// Aqui o pedido é feito uma vez, no primeiro toque, e nunca mais incomoda.
+var notifPedida = false;
+function pedirPermissaoAvisos() {
+    if (notifPedida) return;
+    if (!("Notification" in window)) return;
+    if (Notification.permission !== "default") return;
+    notifPedida = true;
+    try {
+        var p = Notification.requestPermission(function (r) {
+            if (r === "granted") { toast("Avisos ativados ✔"); notificarSistema(true); }
+        });
+        if (p && typeof p.then === "function") {
+            p.then(function (r) {
+                if (r === "granted") { toast("Avisos ativados ✔"); notificarSistema(true); }
+            }).catch(function () {});
+        }
+    } catch (e) {}
+}
+
+function notificarSistema(forcar) {
+    if (!user()) return;
+
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+
     var chave = "mc_n_" + sessao + "_" + hoje();
     var feitos = [], feitosOS = [];
     try { feitos = JSON.parse(localStorage.getItem(chave) || "[]"); } catch (e) {}
@@ -1420,26 +1531,58 @@ function notificarSistema() {
     // sincronização e também evita notificar "finalizou/excluiu" duas vezes.
     try { feitosOS = JSON.parse(localStorage.getItem(chave + "_os") || "[]"); } catch (e) {}
 
-    var novos = alertas().filter(function (a) {
+    var todos = alertas();
+    if (!todos.length) return;
+    var novos = todos.filter(function (a) {
+        if (forcar) return true;            // pedido explícito: mostra o que está pendente
         if (feitos.indexOf(a.key) !== -1) return false;
-        // avisos de OS (aberta, finalizada, excluída) só uma vez por OS
+        // aviso de OS só uma vez por OS (o "vence hoje" não repete a cada 60 s)
         if (a.tipo === "os" || a.tipo === "av") {
             if (feitosOS.indexOf(String(a.ref)) !== -1) return false;
         }
         return true;
     });
-    novos.slice(0, 3).forEach(function (a) { mostrarNotif(a.t, a.s); });
-    if (novos.length > 3) mostrarNotif("Você tem mais " + (novos.length - 3) + " avisos", "Abra o app para ver.");
+    if (!novos.length) return;
+
+    // mostra os 3 mais importantes (a lista já vem ordenada por gravidade)
+    novos.slice(0, 3).forEach(function (a) {
+        var tag = (a.tipo === "os" && a.ref != null) ? "packia-os-" + a.ref : "packia-" + a.key;
+        var dados = (a.tipo === "os" && a.ref != null) ? { osId: a.ref } : {};
+        mostrarNotif(a.t, a.s, tag, dados);
+    });
+    if (novos.length > 3) {
+        mostrarNotif("Você tem mais " + (novos.length - 3) +
+            " aviso" + (novos.length - 3 === 1 ? "" : "s"), "Abra o app para ver.", "packia-mais");
+    }
 
     novos.forEach(function (a) {
         feitos.push(a.key);
         if ((a.tipo === "os" || a.tipo === "av") && feitosOS.indexOf(String(a.ref)) === -1) feitosOS.push(String(a.ref));
     });
     try {
-        localStorage.setItem(chave, JSON.stringify(feitos));
-        localStorage.setItem(chave + "_os", JSON.stringify(feitosOS));
+        localStorage.setItem(chave, JSON.stringify(feitos.slice(-300)));
+        localStorage.setItem(chave + "_os", JSON.stringify(feitosOS.slice(-300)));
     } catch (e) {}
 }
+
+/* Tocar na notificação do celular: o service worker avisa qual OS abrir.
+   Sem isso o app só abria no Início e a pessoa tinha de procurar a OS na mão. */
+try {
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.addEventListener("message", function (ev) {
+            var d = ev.data;
+            if (!d || d.tipo !== "abrirOS" || d.id == null) return;
+            if (!user()) return;                       // na tela de login, só abre o app
+            var abre = function () {
+                try { abrirOS(d.id); } catch (e) {}
+            };
+            if (typeof sbAtualizar === "function") {
+                try { Promise.resolve(sbAtualizar()).then(abre).catch(abre); return; } catch (e) {}
+            }
+            abre();
+        });
+    }
+} catch (e) {}
 
 function irEvento(id) {
     var e = buscarEv(id);
@@ -2894,7 +3037,7 @@ function salvarOS(ev) {
         toast("OS " + num(o.id) + " atualizada ✔");
     } else {
         var nova = base;
-        nova.id = proximoId(ordens);
+        nova.id = novoIdOS();
         nova.criada = hoje();
         nova.criadaPor = sessao;
         if (adm) {
@@ -7456,9 +7599,17 @@ setInterval(function () {
     if (user()) { atualizarSino(); notificarSistema(); }
 }, 60000);
 
+// Avisos no celular: se a permissão já foi concedida, mostra o que está pendente
+// agora. Se ainda não foi pedida, o pedido sai no primeiro toque do usuário
+// (ver pedirPermissaoAvisos), porque o navegador exige um toque para perguntar.
 document.addEventListener("visibilitychange", function () {
     if (!document.hidden && user()) { renderTudo(); notificarSistema(); }
 });
+
+document.addEventListener("click", function umaVez() {
+    document.removeEventListener("click", umaVez, true);
+    if (user()) pedirPermissaoAvisos();
+}, true);
 
 // Antes de abrir: se a biblioteca do Supabase não chegou pelo CDN principal,
 // tenta baixar de outro endereço (até 6 s). O app abre de qualquer forma.

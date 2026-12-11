@@ -1,7 +1,14 @@
 /* ==========================================
    PWA - instalação do app no celular / computador
-   Carregue este arquivo DEPOIS do script.js
-========================================== */
+
+   Como cada plataforma instala:
+   - Android / Chrome / Edge / computador: o navegador avisa o app pelo evento
+     "beforeinstallprompt" e o botão "Instalar aplicativo" abre a janela do sistema.
+   - iPhone / iPad (Safari): NÃO existe esse evento nem API de instalação. A única
+     forma é o usuário tocar em Compartilhar > "Adicionar à Tela de Início".
+     Por isso aqui mostramos o passo a passo do Safari, com botão de ajuda.
+   - iPhone usando Chrome/Outro navegador: só o Safari consegue instalar. O app avisa.
+   ========================================== */
 var pwaEvento = null;
 
 function pwaInstalado() {
@@ -11,6 +18,54 @@ function pwaInstalado() {
 function pwaEhIOS() {
     return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+// iOS com navegador que não seja o Safari (Chrome, Firefox, Instagram...):
+// nesses o "Adicionar à Tela de Início" não existe, é preciso abrir no Safari.
+function pwaIOSOutroNavegador() {
+    if (!pwaEhIOS()) return false;
+    var ua = navigator.userAgent;
+    if (/CriOS|FxiOS|EdgiOS|OPiOS|GSA|Instagram|FBAN|FBAV|Line|WhatsApp/i.test(ua)) return true;
+    // navegador embutido (aberto de dentro de outro app) também não instala
+    return !/Safari/i.test(ua);
+}
+
+/* Passo a passo visual da instalação no iPhone */
+function pwaPassoAPassoIOS() {
+    var noSafari = pwaIOSOutroNavegador();
+    var h = '<div class="sheet-alca"></div><h2><i class="fa-solid fa-mobile-screen"></i> Instalar no iPhone / iPad</h2>' +
+        (noSafari
+            ? '<div class="lic-linha ruim" style="margin:0 0 14px"><b>Abra pelo Safari</b>' +
+              '<small>Este navegador não consegue instalar o app. Copie o endereço abaixo e cole no <b>Safari</b>.</small></div>' +
+              '<p class="dica" style="margin:0 0 14px;word-break:break-all"><b>' + esc(location.href) + '</b></p>' +
+              '<button class="btn-pri cheio" onclick="pwaCopiarEndereco()"><i class="fa-solid fa-copy"></i> Copiar endereço</button>'
+            : '') +
+        '<p class="dica" style="margin:14px 0 6px">São 3 passos, no <b>Safari</b>:</p>' +
+        '<div class="passo"><b>1.</b> Toque no botão <b>Compartilhar</b> ' +
+            '<i class="fa-solid fa-arrow-up-from-bracket"></i> (o quadradinho com a seta para cima, na barra de baixo).</div>' +
+        '<div class="passo"><b>2.</b> Role a lista e toque em <b>Adicionar à Tela de Início</b>.</div>' +
+        '<div class="passo"><b>3.</b> Toque em <b>Adicionar</b> (canto superior direito). O ícone do app aparece na tela do iPhone.</div>' +
+        '<p class="dica" style="margin:14px 0 0">Pronto: o app abre em tela cheia, sem a barra do navegador, e continua ' +
+            'funcionando com internet fraca. Seu login e as OS continuam iguais.</p>' +
+        '<div class="sheet-acoes"><button class="btn-sec" onclick="fecharOS()">Fechar</button></div>';
+    $("sheet").innerHTML = h;
+    $("overlay").classList.add("on");
+    $("sheet").classList.add("on");
+    document.body.classList.add("folha-aberta");
+}
+
+function pwaCopiarEndereco() {
+    var txt = location.href;
+    var feito = function () { toast("Endereço copiado ✔"); };
+    var falhou = function () { pedirValor({ ic: "fa-copy", titulo: "Copie o endereço", sim: "Fechar", nao: "",
+        texto: "Copie o link abaixo e cole no Safari:", valor: txt, tipo: "text" }, function () {}); };
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(feito).catch(falhou);
+            return;
+        }
+    } catch (e) {}
+    falhou();
 }
 
 /* Cartão "Instalar aplicativo" na tela Perfil */
@@ -33,12 +88,18 @@ function pwaRender() {
             '<button class="btn-pri cheio" style="margin-top:0" onclick="pwaInstalar()"><i class="fa-solid fa-download"></i> Instalar aplicativo</button>';
     } else if (pwaEhIOS()) {
         corpo.innerHTML =
-            '<p class="dica" style="margin:0">No iPhone/iPad, abra este endereço no <b>Safari</b>, toque no botão <b>Compartilhar</b> ' +
-            '<i class="fa-solid fa-arrow-up-from-bracket"></i> e escolha <b>Adicionar à Tela de Início</b>.</p>';
+            '<p class="dica" style="margin:0 0 12px">' +
+                (pwaIOSOutroNavegador()
+                    ? 'Para instalar no iPhone, abra este endereço no <b>Safari</b> (este navegador não instala).'
+                    : 'No iPhone/iPad a instalação é pelo <b>Safari</b>: botão <b>Compartilhar</b> ' +
+                      '<i class="fa-solid fa-arrow-up-from-bracket"></i> e depois <b>Adicionar à Tela de Início</b>.') +
+            '</p>' +
+            '<button class="btn-pri cheio" style="margin-top:0" onclick="pwaPassoAPassoIOS()"><i class="fa-solid fa-circle-question"></i> Ver o passo a passo</button>';
     } else {
         corpo.innerHTML =
-            '<p class="dica" style="margin:0">Para instalar, abra o menu do navegador (⋮) e escolha <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b>. ' +
-            'No computador, procure o ícone de instalar na barra de endereço.</p>';
+            '<p class="dica" style="margin:0 0 12px">Para instalar, abra o menu do navegador (⋮) e escolha <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b>. ' +
+            'No computador, procure o ícone de instalar na barra de endereço.</p>' +
+            '<button class="btn-sec cheio" style="margin-top:0" onclick="pwaPassoAPassoIOS()"><i class="fa-solid fa-circle-question"></i> Não encontrei: ver ajuda</button>';
     }
 }
 

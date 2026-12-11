@@ -149,10 +149,12 @@ function licLerCodigo(txt) {
 
 /* TESTE DE 15 DIAS POR LÍDER (pedido do usuário)
    Cada conta de líder nova ganha 15 dias de teste. O teste é guardado na própria
-   conta (usuarios[i].teste = { de: 'aaaa-mm-dd', ate: 'aaaa-mm-dd' }) e vale para
-   TODOS: se um líder já usou o teste neste app, outro líder não ganha outro
-   (a não ser que o DEV libere). Assim, apagar a licença não devolve teste.
-   O teste tem o mesmo poder de uma licença: enquanto vale, o app abre. */
+   conta (usuarios[i].teste = { de: 'aaaa-mm-dd', ate: 'aaaa-mm-dd' }).
+   O teste do líder vale como licença para TODA a equipe: o líder cadastra os
+   técnicos e todos entram normalmente enquanto o teste estiver valendo (antes,
+   só o líder conseguia entrar e a equipe ficava travada na tela de bloqueio).
+   Regra que continua: um teste por app — se um líder já usou o teste, outro
+   líder não ganha outro (a não ser que o DEV use "Apagar o teste"). */
 var LIC_TESTE_DIAS = 15;
 
 // Existe teste em andamento no app? (para o link "Acesso teste"/"Teste de 15 dias")
@@ -160,6 +162,29 @@ function licTemTeste() {
     return (usuarios || []).some(function (u) {
         return u && u.teste && u.teste.de;
     });
+}
+
+/* Teste do líder VÁLIDO para toda a equipe: devolve o dono do teste que ainda
+   está valendo (ou null). É o que libera técnicos e compras no período de teste. */
+function licTesteDaEquipe() {
+    var lista = usuarios || [];
+    for (var i = 0; i < lista.length; i++) {
+        var u = lista[i];
+        if (!u || u.papel !== "admin" || !licTesteDe(u)) continue;
+        if (licDias(u.teste.ate) >= 0) return u;
+    }
+    return null;
+}
+
+// Teste da equipe ainda valendo? (serve para todos, não só para o líder)
+function licTesteEquipeAtivo() {
+    return !!licTesteDaEquipe();
+}
+
+// Data final (ISO) do teste que está valendo para a equipe, ou ""
+function licTesteEquipeAte() {
+    var u = licTesteDaEquipe();
+    return u ? licTesteDe(u) : "";
 }
 
 // Data final (ISO) do teste de um usuário, ou "" se não tem
@@ -181,6 +206,12 @@ function licTesteAtivo() {
     var d = licTesteDe(u);
     if (!d) return false;
     return licDias(d) >= 0;
+}
+
+/* Algum teste (do líder logado ou de outro líder da equipe) está valendo?
+   Vale para todo mundo: técnicos e compras entram enquanto o teste durar. */
+function licTesteValendo() {
+    return licTesteAtivo() || licTesteEquipeAtivo();
 }
 
 // Dias inteiros entre hoje e uma data ISO (negativo = já passou)
@@ -205,19 +236,27 @@ function licIniciarTeste(u) {
     return true;
 }
 
-// Avisa uma vez por sessão quando o teste venceu (o app continua abrindo até o fim do dia)
+// Avisa uma vez por sessão quando o teste vai terminar / terminou.
+// O líder vê "seu teste"; o técnico vê que o teste da equipe está acabando.
 function licAvisoTeste() {
     if (licTesteAvisado) return;
     var u = (typeof user === "function") ? user() : null;
-    if (!u || u.papel !== "admin" || !u.teste || !u.teste.ate) return;
-    var d = licDias(u.teste.ate);
+    if (!u) return;
+    var fim = "";
+    if (u.papel === "admin" && u.teste && u.teste.ate) fim = u.teste.ate;
+    else if (licTesteEquipeAtivo()) fim = licTesteEquipeAte();
+    if (!fim) return;
+    var d = licDias(fim);
     if (d > 7) return;
-    if (licAtiva()) return;                  // já tem licença paga: o cartão do Perfil avisa
+    if (licPaga()) return;                   // já tem licença paga: o cartão do Perfil avisa
     licTesteAvisado = true;
+    var quem = (u.papel === "admin") ? "Seu teste" : "O teste da equipe";
     var txt = d < 0
-        ? "Seu teste de 15 dias terminou. Escolha uma licença para continuar usando."
-        : "Seu teste grátis termina em " + (d === 0 ? "hoje" : d + (d === 1 ? " dia" : " dias")) +
-          ". Escolha uma licença no Perfil > Licença.";
+        ? (u.papel === "admin"
+            ? "Seu teste de 15 dias terminou. Escolha uma licença para continuar usando."
+            : "O teste de 15 dias da equipe terminou. Fale com o líder para liberar o aplicativo.")
+        : quem + " grátis termina em " + (d === 0 ? "hoje" : d + (d === 1 ? " dia" : " dias")) +
+          (u.papel === "admin" ? ". Escolha uma licença no Perfil > Licença." : ".");
     // na tela de login (o toast fica atrás do bloqueio da licença) vai para o aviso da tela
     var elErro = $("loginErro");
     if (elErro && $("login") && $("login").classList.contains("on")) {
@@ -235,11 +274,13 @@ function licDados() {
 }
 
 // Dias que faltam (negativo = venceu há N dias). Sem licença paga, olha o teste.
+// O teste do líder vale para todos: o técnico também vê os dias que restam.
 function licDiasRestantes() {
     var l = licDados();
     if (l && l.ate) return licDias(l.ate);
     var u = (typeof user === "function") ? user() : null;
     if (u && u.papel === "admin" && licTesteDe(u)) return licDias(licTesteDe(u));
+    if (licTesteEquipeAtivo()) return licDias(licTesteEquipeAte());
     return null;
 }
 
@@ -248,8 +289,11 @@ function licSituacao() {
     var l = licDados();
     if (!l || !l.ate) {
         var u = (typeof user === "function") ? user() : null;
-        if (u && u.papel === "admin" && licTesteDe(u)) {
-            var dt = licDias(licTesteDe(u));
+        var fimTeste = "";
+        if (u && u.papel === "admin" && licTesteDe(u)) fimTeste = licTesteDe(u);
+        else if (licTesteEquipeAtivo()) fimTeste = licTesteEquipeAte();
+        if (fimTeste) {
+            var dt = licDias(fimTeste);
             if (dt < 0) return "vencida";
             return dt <= 7 ? "vencendo" : "ativa";
         }
@@ -270,7 +314,9 @@ function licPaga() {
 
 function licAtiva() {
     var s = licSituacao();
-    return s === "ativa" || s === "vencendo";
+    if (s === "ativa" || s === "vencendo") return true;
+    // Teste do líder valendo libera a equipe inteira (técnicos e compras)
+    return licTesteEquipeAtivo();
 }
 
 // Quem entra mesmo com a licença vencida: DEV, o Portão do DEV e a tela do banco
@@ -314,10 +360,16 @@ function licAtivar(codigo) {
     return { ok: true, ate: empresa.licenca.ate };
 }
 
-// O DEV libera o app do cliente por dentro (sem código) — útil em teste
-function licLiberarDireto(meses) {
+// O DEV libera o app do cliente por dentro (sem código) — útil em teste.
+// `dias` é livre: o DEV digita quantos dias quiser. O limite de 12 meses existe
+// só para o código de licença; aqui é liberação manual, então não se aplica.
+function licLiberarDireto(meses, dias) {
     if (!ehDev()) { toast("Só o DEV libera a licença"); return; }
-    meses = Math.max(1, Math.min(12, Number(meses) || 1));
+    // Compatibilidade: quem chamar só com meses continua funcionando
+    var qtdDias;
+    if (dias == null) qtdDias = Math.round((Number(meses) || 1) * LIC_DIAS_MES);
+    else qtdDias = Math.round(Number(dias) || 0);
+    qtdDias = Math.max(1, Math.min(36500, qtdDias));   // até 100 anos
     var l = licDados() || {};
     var hojeD = dataDe(hoje());
     var base = hojeD;
@@ -326,8 +378,9 @@ function licLiberarDireto(meses) {
         if (fim > hojeD) base = fim;
     }
     empresa.licenca = {
-        ate: iso(new Date(base.getTime() + meses * LIC_DIAS_MES * 86400000)),
-        meses: meses,
+        ate: iso(new Date(base.getTime() + qtdDias * 86400000)),
+        dias: qtdDias,                                  // dias somados nesta liberação
+        meses: Math.max(1, Math.round(qtdDias / LIC_DIAS_MES)),  // só para a barra de progresso
         seq: l.seq || 0,
         desde: l.desde || hoje(),
         ativada: hoje(),
@@ -419,6 +472,7 @@ function licPintarBloqueio() {
     var u = (typeof user === "function") ? user() : null;
     var quem = (empresa && empresa.nome) ? empresa.nome : "este aplicativo";
     var testeVenceu = !!(u && u.papel === "admin" && u.teste && u.teste.ate && licDias(u.teste.ate) < 0);
+    var ehEquipe = !!u && u.papel !== "admin" && u.papel !== "dev";
     var venceu;
     if (l && l.ate) {
         venceu = "A licença de <b>" + esc(quem) + "</b> venceu em <b>" + fmtData(l.ate) + "</b>.";
@@ -429,17 +483,22 @@ function licPintarBloqueio() {
     } else {
         venceu = "O <b>teste de 15 dias</b> de <b>" + esc(quem) + "</b> terminou e nenhuma licença foi ativada.";
     }
+    // Técnico/Compras não libera licença: quem libera é o líder
+    var pedido = ehEquipe
+        ? '<p class="lic-txt">Peça ao <b>líder da equipe</b> para ativar a licença. ' +
+              'Assim que ele liberar, você volta a entrar normalmente.</p>'
+        : '<p class="lic-txt">Para continuar usando, escolha uma das licenças abaixo. ' +
+              'Depois de pagar, você recebe o <b>código de licença</b> e libera o aplicativo.</p>';
     box.innerHTML =
         '<div class="lic-card">' +
             '<div class="lic-ico"><i class="fa-solid fa-lock"></i></div>' +
             '<h2>Aplicativo bloqueado</h2>' +
             '<p class="lic-txt">' + venceu + '</p>' +
-            '<p class="lic-txt">Para continuar usando, escolha uma das licenças abaixo. ' +
-                'Depois de pagar, você recebe o <b>código de licença</b> e libera o aplicativo.</p>' +
-            '<div class="lic-precos">' + licTabelaPrecos() + '</div>' +
-            '<button class="btn-pri cheio" onclick="licPedirCodigo()"><i class="fa-solid fa-key"></i> Já tenho o código de licença</button>' +
+            pedido +
+            (ehEquipe ? '' : '<div class="lic-precos">' + licTabelaPrecos() + '</div>') +
+            (ehEquipe ? '' : '<button class="btn-pri cheio" onclick="licPedirCodigo()"><i class="fa-solid fa-key"></i> Já tenho o código de licença</button>') +
             '<button class="btn-sec cheio" onclick="licEntrarBloqueio()"><i class="fa-solid fa-user"></i> Entrar na minha conta</button>' +
-            '<div class="lic-contato" id="licContato">' + licContatoHTML() + '</div>' +
+            (ehEquipe ? '' : '<div class="lic-contato" id="licContato">' + licContatoHTML() + '</div>') +
             '<button class="lic-dev" onclick="licToqueDev()" aria-label="DEV"><i class="fa-solid fa-code"></i></button>' +
         '</div>';
 }
@@ -495,18 +554,35 @@ function licPedirCodigo() {
     });
 }
 
-/* Cartão da licença no Perfil do líder.
+/* Cartão da licença no Perfil do líder (e aviso simples para o técnico).
    No perfil do DEV ele NÃO aparece: quem cobra a mensalidade é o DEV, então ele
    usa o painel Ferramentas DEV > Licença do cliente (sem "Contratar" para si). */
 function renderLicenca() {
     var box = $("licCard");
     if (!box) return;
-    var mostrar = !!user() && ehLider() && !ehDev();
+    var u = user();
+    var ehEquipe = !!u && !ehLider() && !ehDev();
+    var mostrar = !!u && !ehDev();
     box.style.display = mostrar ? "block" : "none";
     if (!mostrar) return;
 
+    // Técnico/Compras: só vê quantos dias de teste a equipe ainda tem (não ativa licença)
+    if (ehEquipe) {
+        var fimEq = licTesteEquipeAte();
+        var sEq = licSituacao();
+        var corEq = sEq === "ativa" ? "ok" : (sEq === "vencendo" ? "aviso" : "ruim");
+        box.innerHTML = '<div class="form-titulo"><i class="fa-solid fa-id-card-clip"></i> Licença do aplicativo</div>' +
+            '<div class="lic-linha ' + corEq + '"><b>' + (sEq === "vencendo" ? "Teste da equipe terminando" : "Teste da equipe") + '</b>' +
+            '<small>' + (fimEq
+                ? (licDias(fimEq) < 0
+                    ? "O teste de 15 dias da equipe terminou. Fale com o líder para liberar o aplicativo."
+                    : "Teste grátis até <b>" + fmtData(fimEq) + "</b> · faltam <b>" + licDias(fimEq) +
+                      (licDias(fimEq) === 1 ? " dia" : " dias") + "</b>.")
+                : "Nenhum teste ativo. Fale com o líder da equipe.") + '</small></div>';
+        return;
+    }
+
     var s = licSituacao(), d = licDiasRestantes(), l = licDados();
-    var u = user();
     var emTeste = !!(u && u.papel === "admin" && licTesteDe(u)) && !licPaga();
     var dataFim = emTeste ? licTesteDe(u) : ((l && l.ate) ? l.ate : "");
     var cor = s === "ativa" ? "ok" : (s === "vencendo" ? "aviso" : (s === "vencida" ? "ruim" : "sem"));
@@ -549,7 +625,8 @@ function renderLicenca() {
         '</div>' +
         (emTeste
             ? '<p class="dica" style="margin:8px 0 12px">Teste começou em ' + fmtData(u.teste.de) +
-              '. Depois dele o aplicativo só abre com uma licença.</p>'
+              '. Durante o teste, <b>toda a equipe</b> usa o aplicativo normalmente. Depois dele o aplicativo ' +
+              'só abre com uma licença.</p>'
             : (l && l.ate ? '<p class="dica" style="margin:8px 0 12px">Última ativação: ' + fmtData(l.ativada || l.desde) +
                 (l.meses ? ' · ' + l.meses + (l.meses === 1 ? ' mês' : ' meses') : '') +
                 (l.vezes > 1 ? ' · ' + l.vezes + ' renovações' : '') + '</p>'
@@ -571,7 +648,7 @@ function abrirContratar() {
             'Depois fale com o DEV: ele confirma o pagamento e envia o <b>código de licença</b>.</p>' +
         (function () {
             var u = user();
-            if (!u || !u.teste || !u.teste.ate) return "";
+            if (!u || u.papel !== "admin" || !u.teste || !u.teste.ate) return "";
             var d = licDias(u.teste.ate);
             return '<div class="lic-resumo" style="margin:0 0 12px">' +
                 '<i class="fa-solid fa-gift"></i> ' +
@@ -654,7 +731,38 @@ function licTesteTextoDev() {
         return '<b>' + esc(u.nome) + '</b>: ' + fmtData(u.teste.de) + ' a ' + fmtData(u.teste.ate) +
             (d < 0 ? ' (terminou)' : ' (faltam ' + d + ' dia(s))');
     }).join('<br>');
-    return '<br>Teste: ' + txt;
+    return '<br>Teste (vale para a equipe toda): ' + txt;
+}
+
+/* O DEV libera/estende o teste de 15 dias de um líder sem precisar de código.
+   Serve para quando o cliente está na fase de teste e a equipe precisa entrar. */
+function devLicEstenderTeste(dias) {
+    if (!ehDev()) { toast("Só o DEV libera o teste"); return; }
+    dias = Math.max(1, Math.min(365, Number(dias) || LIC_TESTE_DIAS));
+    var dono = null;
+    (usuarios || []).forEach(function (u) {
+        if (u && u.papel === "admin" && u.teste && u.teste.de && !dono) dono = u;
+    });
+    if (!dono) {
+        (usuarios || []).forEach(function (u) {
+            if (u && u.papel === "admin" && !dono) dono = u;
+        });
+    }
+    if (!dono) { toast("Não há líder cadastrado para testar"); return; }
+    // Conta a partir de hoje ou do fim atual (o que for maior): nunca encurta o teste
+    var base = dataDe(hoje());
+    if (dono.teste && dono.teste.ate) {
+        var fim = dataDe(dono.teste.ate);
+        if (fim > base) base = fim;
+    }
+    dono.teste = {
+        de: (dono.teste && dono.teste.de) ? dono.teste.de : hoje(),
+        ate: iso(new Date(base.getTime() + dias * 86400000))
+    };
+    if (!empresa.licenca) empresa.licenca = { teste: true, desde: hoje() };
+    salvar();
+    try { abrirDevLicencas(); } catch (e) {}
+    toast("Teste liberado para " + dono.nome + " + " + dias + " dia(s) ✔ A equipe toda pode usar");
 }
 
 // O DEV apaga o teste: o próximo líder novo deste app ganha 15 dias outra vez
@@ -694,6 +802,11 @@ function abrirDevLicencas() {
                 licTesteTextoDev() +
                 '<br>Contato do DEV no app: ' + esc(dev.contato || "—") + ' · ' + esc(dev.tel || "—") + '</p>' +
             (l && l.ultimoCodigo ? '<p class="dica">Último código usado: <b>' + esc(l.ultimoCodigo) + '</b></p>' : '') +
+            '<div class="dev-grade" style="margin-top:8px">' +
+                '<button class="btn-sec" onclick="devLicEstenderTeste(15)">+15 dias de teste</button>' +
+                '<button class="btn-sec" onclick="devLicEstenderTeste(30)">+30 dias de teste</button>' +
+            '</div>' +
+            '<p class="dica" style="margin:6px 0 0">O teste libera o aplicativo para o líder <b>e para toda a equipe</b> dele.</p>' +
             (licTemTeste() ? '<button class="btn-sec cheio" style="margin-top:8px" onclick="devLicZerarTeste()">' +
                 '<i class="fa-solid fa-rotate-left"></i> Apagar o teste (cliente pode testar de novo)</button>' : '') +
         '</div>' +
@@ -727,12 +840,41 @@ function abrirDevLicencas() {
 
         '<div class="dev-bloco">' +
             '<h4><i class="fa-solid fa-unlock"></i> Liberar sem código</h4>' +
-            '<p class="dica">Para teste ou quando o cliente já pagou e você está no aparelho dele.</p>' +
-            '<div class="dev-grade">' +
-                '<button class="btn-sec" onclick="devLicLiberar(1)">+1 mês</button>' +
-                '<button class="btn-sec" onclick="devLicLiberar(3)">+3 meses</button>' +
-                '<button class="btn-sec" onclick="devLicLiberar(12)">+12 meses</button>' +
+            '<p class="dica">Para teste ou quando o cliente já pagou e você está no aparelho dele. ' +
+                'Digite quantos <b>dias</b> quiser: eles são <b>somados</b> ao tempo que ainda resta.</p>' +
+            '<div class="lic-linha ' + (l && l.ate ? (licDias(l.ate) < 0 ? "ruim" : (licDias(l.ate) <= 7 ? "aviso" : "ok")) : "aviso") + '" style="margin:0 0 10px">' +
+                '<b>' + (l && l.ate
+                    ? "Liberado até " + fmtData(l.ate)
+                    : "Sem licença ativa agora") + '</b>' +
+                '<small id="devLicSituacao">' + (l && l.ate
+                    ? (licDias(l.ate) < 0
+                        ? "Venceu há " + Math.abs(licDias(l.ate)) + " dia(s) · o cliente está bloqueado"
+                        : "Faltam " + licDias(l.ate) + " dia(s) para o cliente · ainda dá para acrescentar")
+                    : "O cliente só entra pelo teste de 15 dias, se ainda estiver valendo.") + '</small>' +
+                (l && l.ate ? '<div class="lic-barra"><i style="width:' +
+                    Math.max(0, Math.min(100, Math.round((Math.max(0, licDias(l.ate)) / Math.max(1, (Number(l.dias) || Number(l.meses) * LIC_DIAS_MES || 30))) * 100))) +
+                    '%"></i></div>' : '') +
             '</div>' +
+            /* Linha horizontal: campo de dias + botão Aplicar */
+            '<div class="lib-linha">' +
+                '<label class="lib-campo">' +
+                    '<span>Dias</span>' +
+                    '<input type="number" id="devLibDias" min="1" max="36500" step="1" value="30" inputmode="numeric" ' +
+                        'oninput="devLibConferirDigito()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();devLibAplicar();}">' +
+                '</label>' +
+                '<button class="btn-pri" id="devLibAplicar" onclick="devLibAplicar()">' +
+                    '<i class="fa-solid fa-check"></i> Aplicar</button>' +
+            '</div>' +
+            /* Atalhos rápidos opcionais, só para não digitar */
+            '<div class="lib-atalhos">' +
+                '<button class="btn-sec" onclick="devLibAtalho(7)">7 dias</button>' +
+                '<button class="btn-sec" onclick="devLibAtalho(15)">15 dias</button>' +
+                '<button class="btn-sec" onclick="devLibAtalho(30)">30 dias</button>' +
+                '<button class="btn-sec" onclick="devLibAtalho(365)">1 ano</button>' +
+            '</div>' +
+            '<p class="dica" id="devLibPrevia" style="margin:8px 0 0">' +
+                'Informe os meses para ver até quando o cliente fica liberado.</p>' +
+            '<div id="devLibAviso"></div>' +
             '<button class="btn-perigo cheio" style="margin-top:10px" onclick="devLicZerar()"><i class="fa-solid fa-lock"></i> Bloquear (zerar a licença)</button>' +
         '</div>' +
 
@@ -810,11 +952,140 @@ function devLicSalvarContato() {
     toast("Contato salvo ✔");
 }
 
-function devLicLiberar(meses) {
+/* Libera DIAS sem código e CONFIRMA na tela.
+   O botão fica verde com o pulso, aparece uma faixa "Liberado até ..." mostrando
+   a data nova, e o resumo de situação é atualizado no lugar. */
+function devLicLiberar(dias, botao) {
     if (!ehDev()) return;
-    licLiberarDireto(meses);
-    toast("Licença liberada por " + meses + (meses === 1 ? " mês" : " meses") + " ✔");
-    try { abrirDevLicencas(); } catch (e) {}
+    dias = Math.max(1, Math.min(36500, Math.round(Number(dias) || 1)));
+    var antes = licDados() && licDados().ate ? licDados().ate : "";
+    var antesDias = antes ? licDias(antes) : null;
+
+    licLiberarDireto(dias, dias);
+
+    var l = licDados() || {};
+    var depois = l.ate || "";
+    var depoisDias = depois ? licDias(depois) : 0;
+
+    // 1) efeito no botão tocado
+    var btn = botao || null;
+    if (btn) {
+        btn.classList.add("liberou");
+        var textoOriginal = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Aplicado';
+        btn.disabled = true;
+        setTimeout(function () {
+            btn.classList.remove("liberou");
+            btn.innerHTML = textoOriginal;
+            btn.disabled = false;
+        }, 1800);
+    }
+
+    // 2) faixa de confirmação logo abaixo do campo
+    var box = $("devLibAviso");
+    if (box) {
+        var ganho = (depoisDias != null && antesDias != null && antesDias > 0)
+            ? (depoisDias - antesDias)
+            : dias;
+        box.innerHTML =
+            '<div class="liberou-box">' +
+                '<div class="liberou-ico"><i class="fa-solid fa-check"></i></div>' +
+                '<div><b>+' + devLibTexto(dias) + ' aplicado' + (dias === 1 ? "" : "s") + '!</b>' +
+                '<small>Cliente liberado até <b>' + fmtData(depois) + '</b> · ' +
+                    depoisDias + (depoisDias === 1 ? " dia" : " dias") + ' restantes' +
+                    (ganho > 0 ? ' (+' + ganho + ' dias somados)' : '') + '</small></div>' +
+            '</div>';
+        box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+
+    // 3) atualiza a linha de situação no lugar (sem fechar a janela)
+    var linha = $("devLicSituacao");
+    if (linha) {
+        linha.innerHTML = depoisDias < 0
+            ? "Venceu há " + Math.abs(depoisDias) + " dia(s) · o cliente está bloqueado"
+            : "Faltam " + depoisDias + " dia(s) para o cliente · ainda dá para acrescentar";
+        linha.classList.add("valor-mudou");
+        setTimeout(function () { linha.classList.remove("valor-mudou"); }, 1700);
+    }
+    var caixa = document.querySelector(".dev-bloco .lic-linha b");
+    if (caixa && depois) caixa.textContent = "Liberado até " + fmtData(depois);
+
+    // o campo continua com o valor digitado, para o DEV somar de novo se quiser
+    devLibConferirDigito();
+
+    renderLicenca();
+    toast("Liberado até " + fmtData(depois) + " ✔");
+}
+
+/* Texto certo no singular/plural: 1 dia, 2 dias, 0 dias... */
+function devLibTexto(dias) {
+    return dias + (dias === 1 ? " dia" : " dias");
+}
+
+/* Lê o campo de dias. Devolve 0 quando está vazio ou inválido. */
+function devLibDiasDigitados() {
+    var el = $("devLibDias");
+    if (!el) return 0;
+    var v = Math.round(Number(String(el.value).replace(",", ".")));
+    if (!isFinite(v) || v <= 0) return 0;
+    return Math.min(36500, v);   // teto de 100 anos, só trava de segurança
+}
+
+/* Mostra, enquanto o DEV digita, até quando o cliente ficaria liberado */
+function devLibConferirDigito() {
+    var el = $("devLibDias");
+    var previa = $("devLibPrevia");
+    var btn = $("devLibAplicar");
+    if (!el) return;
+
+    var dias = devLibDiasDigitados();
+    if (btn) btn.disabled = dias === 0;
+
+    if (!previa) return;
+    if (!dias) {
+        previa.innerHTML = "Informe os dias para ver até quando o cliente fica liberado.";
+        return;
+    }
+
+    // mesma conta do licLiberarDireto: soma ao que ainda resta
+    var l = licDados() || {};
+    var hojeD = dataDe(hoje());
+    var base = hojeD;
+    if (l.ate) {
+        var fim = dataDe(l.ate);
+        if (fim > hojeD) base = fim;
+    }
+    var nova = new Date(base.getTime() + dias * 86400000);
+    var novosDias = Math.round((nova.getTime() - hojeD.getTime()) / 86400000);
+
+    previa.innerHTML =
+        '<i class="fa-solid fa-arrow-right"></i> Liberando <b>' + devLibTexto(dias) + '</b> o cliente fica ' +
+        'liberado até <b>' + fmtData(iso(nova)) + '</b>, com <b>' + novosDias +
+        (novosDias === 1 ? ' dia</b> pela frente.' : ' dias</b> pela frente.');
+}
+
+/* Botão "Aplicar": usa a quantidade de dias que o DEV digitou */
+function devLibAplicar() {
+    if (!ehDev()) return;
+    var dias = devLibDiasDigitados();
+    if (!dias) {
+        var el = $("devLibDias");
+        if (el) { el.classList.add("invalido"); el.focus(); }
+        toast("Digite a quantidade de dias");
+        return;
+    }
+    var el2 = $("devLibDias");
+    if (el2) el2.classList.remove("invalido");
+    devLicLiberar(dias, $("devLibAplicar"));
+}
+
+/* Atalhos: preenchem o campo e já mostram a prévia (não aplicam sozinhos) */
+function devLibAtalho(dias) {
+    var el = $("devLibDias");
+    if (!el) return;
+    el.value = String(dias);
+    el.classList.remove("invalido");
+    devLibConferirDigito();
 }
 
 function devLicZerar() {

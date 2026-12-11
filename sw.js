@@ -3,7 +3,7 @@
    Não precisa mexer: ao publicar uma versão nova,
    o app se atualiza sozinho quando o aparelho tem internet.
 ========================================== */
-var VERSAO = "manutencao-v47";
+var VERSAO = "manutencao-v50";
 var CACHE_APP = VERSAO + "-app";
 var CACHE_LIVRE = VERSAO + "-externo";   // ícones, fontes e bibliotecas de CDN
 var CACHE_FOTOS = VERSAO + "-fotos";     // fotos do Supabase Storage
@@ -210,13 +210,21 @@ self.addEventListener("fetch", function (e) {
     }
 });
 
-// Toque em uma notificação: abre/foca o app
+// Toque em uma notificação: abre/foca o app e vai para a OS do aviso (quando houver)
 self.addEventListener("notificationclick", function (e) {
+    var dados = e.notification && e.notification.data ? e.notification.data : {};
+    var osId = dados.osId;
     e.notification.close();
     e.waitUntil(
         self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (lista) {
             for (var i = 0; i < lista.length; i++) {
-                if ("focus" in lista[i]) return lista[i].focus();
+                var c = lista[i];
+                if (!("focus" in c)) continue;
+                // a aba já está aberta: avisa qual OS abrir e foca
+                try {
+                    if (osId != null) c.postMessage({ tipo: "abrirOS", id: osId });
+                } catch (err) {}
+                return c.focus();
             }
             return self.clients.openWindow("./");
         })

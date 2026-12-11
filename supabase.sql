@@ -60,6 +60,25 @@ create index if not exists avisos_updated_idx   on avisos   (updated_at desc);
 create index if not exists estoque_updated_idx  on estoque  (updated_at desc);
 create index if not exists compras_updated_idx  on compras  (updated_at desc);
 
+-- ========== TEMPO REAL (as OS aparecem na hora nos outros celulares) ==========
+-- Sem isso o app funciona, mas cada aparelho só descobre novidade na busca de 60 s.
+-- A tabela precisa estar na publicação "supabase_realtime" para o app ser avisado.
+do $$
+begin
+    if not exists (select 1 from pg_publication_tables
+                    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ordens') then
+        alter publication supabase_realtime add table ordens;
+    end if;
+    if not exists (select 1 from pg_publication_tables
+                    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'avisos') then
+        alter publication supabase_realtime add table avisos;
+    end if;
+    if not exists (select 1 from pg_publication_tables
+                    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'eventos') then
+        alter publication supabase_realtime add table eventos;
+    end if;
+end $$;
+
 -- Remove avisos com mais de 30 dias (o app também os descarta na leitura).
 -- Rode este trecho manualmente de vez em quando, se quiser limpar o banco:
 --   delete from avisos where (data->>'em')::bigint < (extract(epoch from now()) - 2592000) * 1000;
