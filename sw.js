@@ -3,7 +3,7 @@
    Não precisa mexer: ao publicar uma versão nova,
    o app se atualiza sozinho quando o aparelho tem internet.
 ========================================== */
-var VERSAO = "manutencao-v53";
+var VERSAO = "manutencao-v56";
 var CACHE_APP = VERSAO + "-app";
 var CACHE_LIVRE = VERSAO + "-externo";   // ícones, fontes e bibliotecas de CDN
 var CACHE_FOTOS = VERSAO + "-fotos";     // fotos do Supabase Storage
@@ -160,6 +160,10 @@ self.addEventListener("fetch", function (e) {
     // Supabase: só as fotos ficam guardadas; dados (API) sempre direto da rede
     if (/(^|\.)supabase\.co$/.test(url.hostname)) {
         if (url.pathname.indexOf("/storage/v1/object/public/") === 0) {
+            // Pedido com CORS (o app baixando a foto para o PDF) vai direto à rede.
+            // Antes ele pegava do cache a cópia "opaca" guardada por uma tag <img>,
+            // e o navegador recusava: a foto saía em branco no PDF.
+            if (req.mode === "cors") return;
             e.respondWith(cachePrimeiro(req, CACHE_FOTOS, MAX_FOTOS).catch(function () {
                 return fetch(req);   // se o cache falhar, busca direto (antes a foto sumia)
             }));

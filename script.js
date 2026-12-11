@@ -3342,10 +3342,11 @@ function pdfDesenhar(img) {
     }
 }
 
-function pdfImagemDe(url) {
+function pdfImagemDe(url, cors) {
     return new Promise(function (resolve) {
         var img = new Image();
-        var t = setTimeout(function () { resolve(null); }, 8000);
+        if (cors) img.crossOrigin = "anonymous";   // sem isso o canvas fica "sujo" e a foto sai em branco
+        var t = setTimeout(function () { resolve(null); }, 12000);
         img.onload = function () { clearTimeout(t); resolve(pdfDesenhar(img)); };
         img.onerror = function () { clearTimeout(t); resolve(null); };
         img.src = url;
@@ -3354,7 +3355,7 @@ function pdfImagemDe(url) {
 
 function pdfFotoBase64(link) {
     if (!window.fetch) return Promise.resolve(null);
-    return fetch(link, { cache: "no-store" }).then(function (r) {
+    return fetch(link, { mode: "cors", cache: "no-store" }).then(function (r) {
         if (!r || !r.ok) return null;
         return r.blob();
     }).then(function (b) {
@@ -3366,7 +3367,9 @@ function pdfFotoBase64(link) {
             fr.readAsDataURL(b);
         });
     }).then(function (d) {
-        if (typeof d !== "string" || d.indexOf("data:image") !== 0) return null;
+        if (typeof d !== "string" || d.indexOf("data:") !== 0) return null;
+        // o servidor às vezes devolve o tipo como application/octet-stream: força imagem
+        if (d.indexOf("data:image") !== 0) d = "data:image/jpeg;base64," + d.slice(d.indexOf(",") + 1);
         return pdfImagemDe(d);
     }).catch(function () { return null; });
 }
@@ -3378,7 +3381,9 @@ function pdfCarregarImagem(src) {
     if (src.indexOf("data:image") === 0) return pdfImagemDe(src);
     // link do servidor: baixa primeiro (caminho mais confiável no celular)
     return pdfFotoBase64(src).then(function (im) {
-        return im || pdfImagemDe(src);
+        return im || pdfImagemDe(src, true);
+    }).then(function (im) {
+        return im || pdfImagemDe(src + (src.indexOf("?") === -1 ? "?" : "&") + "pdf=" + Date.now(), true);
     });
 }
 
@@ -7252,7 +7257,12 @@ function relDetalhes(lista) {
     var h = '<h3 class="rel-sub">Detalhamento</h3>';
     lista.forEach(function (o) {
         var fotos = function (arr) {
-            return arr.length ? '<div class="rel-fotos">' + arr.map(function (f) { return '<img src="' + f + '" alt="">'; }).join("") + '</div>' : "";
+            // vídeo não é imagem (virava um <img> quebrado); foto que falhar mostra aviso em vez de sumir
+            return arr.length ? '<div class="rel-fotos">' + arr.map(function (f) {
+                if (typeof f !== "string" || !f) return "";
+                if (ehVideo(f)) return '<span class="rel-foto-erro"><i class="fa-solid fa-video"></i> vídeo (não vai no relatório)</span>';
+                return '<img src="' + esc(f) + '" alt="" loading="eager" onerror="this.outerHTML=\'<span class=&quot;rel-foto-erro&quot;>foto não carregou</span>\'">';
+            }).join("") + '</div>' : "";
         };
         h += '<div class="rel-os"><div class="rel-os-cab"><b>OS ' + num(o.id) + ' · ' + esc(o.titulo) + '</b><span>' +
             (atrasada(o) ? "Atrasada" : STAT[o.status].t) + '</span></div>' +
@@ -7273,8 +7283,23 @@ function fecharRelatorio() { $("relTela").classList.remove("on"); }
 function imprimirRelatorio() {
     var antes = document.title;
     document.title = "Relatorio-" + (relUlt ? relUlt.tipo : "os") + "-" + hoje();
-    window.print();
-    setTimeout(function () { document.title = antes; }, 800);
+    // As fotos precisam estar carregadas e decodificadas ANTES de abrir a impressão:
+    // senão saem em branco (ou nem saem) na folha, principalmente fotos grandes ou
+    // links do servidor. Espera no máximo 8 s.
+    var imgs = Array.prototype.slice.call(document.querySelectorAll("#relFolha img"));
+    var espera = imgs.map(function (im) {
+        if (im.complete && im.naturalWidth > 0) return im.decode ? im.decode().catch(function () {}) : Promise.resolve();
+        return new Promise(function (res) {
+            im.addEventListener("load", function () { res(); });
+            im.addEventListener("error", function () { res(); });
+        });
+    });
+    if (imgs.length) toast("Preparando as fotos para imprimir...");
+    var limite = new Promise(function (res) { setTimeout(res, 8000); });
+    Promise.race([Promise.all(espera), limite]).then(function () {
+        window.print();
+        setTimeout(function () { document.title = antes; }, 800);
+    });
 }
 
 /* ----- Relatórios de estoque ----- */
