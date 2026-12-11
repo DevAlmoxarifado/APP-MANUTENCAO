@@ -3246,3 +3246,9 @@ body.folha-aberta{ overflow:hidden; }
     .rank-info-box{ animation:none !important; }
     .pod, .rank-linha, .rk-info-btn{ transition:none !important; }
 }
+
+/* Redesenhos do ranking (sincronização) não repetem a entrada animada */
+.rk-sem-anim .podio .pod,
+.rk-sem-anim .pod-bloco,
+.rk-sem-anim .rank-linha:not(.eu),
+.rk-sem-anim .rank-campeao{ animation:none !important; }

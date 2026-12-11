@@ -4155,7 +4155,14 @@ function renderRanking() {
     } else {
         h += '<p class="dica" style="margin:12px 0 0">Você está vendo um mês já fechado. Use as setas ou a lista para ver outros meses.</p>';
     }
+    // Só redesenha se algo mudou. A sincronização roda a cada minuto e refazia o
+    // cartão inteiro, então as animações de entrada voltavam a tocar toda vez.
+    if (box._html === h) return;
+    var jaDesenhou = box._html != null;
+    box._html = h;
     box.innerHTML = h;
+    // Depois da primeira vez, redesenhos não repetem a animação de entrada
+    if (jaDesenhou) box.classList.add("rk-sem-anim");
 }
 
 /* ----- Conquistas ----- */
