@@ -2700,13 +2700,14 @@ function setPrior(p) {
 
 function rotulosForm() {
     var adm = ehAdmin() || modoDesig, ed = $("fId").value;
-    $("lblData").textContent = adm ? "Data prevista" : "Data do serviço";
     var oEd = ed ? buscar(ed) : null;
+    var campoEd = !!oEd && oEd.origem === "campo" && adm;   // líder editando relatório de campo
+    $("lblData").textContent = campoEd ? "Data do serviço" : (adm ? "Data prevista" : "Data do serviço");
     var relDes = !!oEd && !adm && oEd.origem === "designada";
     // Técnico abrindo OS para si: descrição é o problema (serviço realizado entra ao
     // finalizar). Designando para outro técnico, segue o texto do líder.
     var abrindo = !adm && !ed;
-    $("lblDesc").textContent = adm ? "Descrição do serviço a executar"
+    $("lblDesc").textContent = campoEd ? "Serviço realizado" : adm ? "Descrição do serviço a executar"
         : (relDes ? "Relatório do serviço (opcional)" : (abrindo ? "Descrição do problema (opcional)" : "Serviço realizado *"));
     $("fDesc").placeholder = adm ? "Descreva o defeito e o que deve ser feito..."
         : (relDes ? "O que foi feito, peças trocadas..." : (abrindo ? "O que está acontecendo, o que precisa ser feito..." : "Descreva o que foi feito em campo..."));
@@ -2749,7 +2750,7 @@ function novaOS(d) {
 }
 
 function podeEditar(o) {
-    if (ehAdmin()) return o.origem === "designada";
+    if (ehAdmin()) return true;   // líder/DEV edita qualquer OS, mesmo finalizada (pode trocar o técnico responsável)
     if (o.tecId !== sessao) return false;
     // técnico edita o próprio relatório de campo (em andamento ou finalizado)
     // e também a OS designada que já finalizou
@@ -2868,7 +2869,13 @@ function salvarOS(ev) {
             o.prior = $("fPrior").value;
             if (novoTec !== o.tecId) {
                 o.tecId = novoTec;
-                if (o.status !== "final") { o.status = "aguardando"; o.aceitaEm = ""; }
+                // OS finalizada (ou relatório de campo) só troca o responsável: o status não muda
+                if (o.origem === "designada" && o.status !== "final") { o.status = "aguardando"; o.aceitaEm = ""; }
+                if (novoTec !== sessao) {
+                    avisos.push({ id: Date.now() + "_t" + novoTec, para: novoTec, osId: o.id, em: Date.now(),
+                                  t: o.status === "final" ? "Você agora é o responsável por uma OS" : "Nova OS para você",
+                                  s: num(o.id) + " · " + o.titulo });
+                }
             }
         } else {
             o.fotos = { antes: formFotos.antes.slice(), depois: formFotos.depois.slice() };
@@ -3052,7 +3059,9 @@ function abrirOS(id) {
                  '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
                  '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> Excluir</button></div>';
         } else {
-            h += '<div class="sheet-acoes um"><button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> Excluir relatório</button></div>';
+            h += '<div class="sheet-acoes">' +
+                 '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
+                 '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> Excluir relatório</button></div>';
         }
     } else if (o.origem === "designada") {
         if (souEu && o.status === "aguardando") {
