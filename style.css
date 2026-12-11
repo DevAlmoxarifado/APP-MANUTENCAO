@@ -3153,3 +3153,74 @@ body.folha-aberta{ overflow:hidden; }
     transition:background .15s, transform .1s;
 }
 .btn-editar-nome:active{ transform:scale(.92); background:#CFE0F8; }
+
+/* ==========================================
+   EFEITOS DO RANKING
+   Só CSS: não muda a lógica. Respeita "reduzir movimento".
+========================================== */
+@keyframes rkSobe{ from{ opacity:0; transform:translateY(24px); } to{ opacity:1; transform:none; } }
+@keyframes rkCresce{ from{ transform:scaleY(0); } to{ transform:scaleY(1); } }
+@keyframes rkCoroa{ 0%,100%{ transform:translateX(-50%) translateY(0) rotate(-6deg); } 50%{ transform:translateX(-50%) translateY(-4px) rotate(6deg); } }
+@keyframes rkBrilho{ 0%{ transform:translateX(-120%) skewX(-20deg); } 60%,100%{ transform:translateX(220%) skewX(-20deg); } }
+@keyframes rkEntra{ from{ opacity:0; transform:translateX(-14px); } to{ opacity:1; transform:none; } }
+@keyframes rkPulso{ 0%,100%{ box-shadow:0 0 0 0 rgba(21,101,192,.25); } 50%{ box-shadow:0 0 0 6px rgba(21,101,192,0); } }
+@keyframes rkReluz{ 0%{ background-position:0% 50%; } 100%{ background-position:200% 50%; } }
+
+/* pódio: sobe e os blocos crescem a partir da base, em sequência (2º, 1º, 3º) */
+.podio .pod{ animation:rkSobe .6s cubic-bezier(.2,.8,.2,1) both; }
+.podio .pod.pos2{ animation-delay:.10s; }
+.podio .pod.pos1{ animation-delay:.22s; }
+.podio .pod.pos3{ animation-delay:.34s; }
+.pod-bloco{ transform-origin:50% 100%; animation:rkCresce .7s cubic-bezier(.2,.8,.2,1) both; }
+.pod.pos2 .pod-bloco{ animation-delay:.25s; }
+.pod.pos1 .pod-bloco{ animation-delay:.37s; }
+.pod.pos3 .pod-bloco{ animation-delay:.49s; }
+
+/* 1º lugar: coroa balançando e brilho passando pelo bloco */
+.pod-coroa{ animation:rkCoroa 2.4s ease-in-out infinite; }
+.pod.pos1 .pod-bloco{ position:relative; overflow:hidden; }
+.pod.pos1 .pod-bloco::after{
+    content:""; position:absolute; top:0; bottom:0; left:0; width:40%;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+    animation:rkBrilho 2.8s ease-in-out 1s infinite;
+    pointer-events:none;
+}
+.pod.pos1 .pod-av{ box-shadow:0 0 0 0 rgba(249,168,37,.6); animation:rkPulso 2s ease-in-out infinite; }
+
+/* hover no pódio */
+.pod{ transition:transform .2s ease; }
+.pod:hover{ transform:translateY(-3px); }
+
+/* lista: cada linha entra deslizando, em cascata */
+.rank-linha{ animation:rkEntra .45s ease both; transition:background .2s ease, transform .2s ease; }
+.rank-linha:nth-of-type(1){ animation-delay:.45s; }
+.rank-linha:nth-of-type(2){ animation-delay:.52s; }
+.rank-linha:nth-of-type(3){ animation-delay:.59s; }
+.rank-linha:nth-of-type(4){ animation-delay:.66s; }
+.rank-linha:nth-of-type(5){ animation-delay:.73s; }
+.rank-linha:nth-of-type(6){ animation-delay:.80s; }
+.rank-linha:nth-of-type(n+7){ animation-delay:.87s; }
+.rank-linha:hover{ transform:translateX(3px); background:#F5F9FF; }
+.rank-linha.eu{ animation:rkEntra .45s ease both, rkPulso 2.4s ease-in-out 1s infinite; }
+
+/* campeão do mês: faixa dourada com brilho deslizante */
+.rank-campeao{
+    background:linear-gradient(90deg,#FFF8E1,#FFE082,#FFF8E1,#FFE082,#FFF8E1);
+    background-size:200% 100%;
+    animation:rkReluz 6s linear infinite;
+}
+
+/* botão (i): leve balanço para chamar atenção */
+.rk-info-btn{ transition:transform .2s ease, background .2s ease; }
+.rk-info-btn:hover{ transform:scale(1.12); }
+.rk-info-btn:active{ transform:scale(.92); }
+
+/* quadro de regras: abre suave */
+.rank-info-box{ animation:rkSobe .3s ease both; }
+
+@media (prefers-reduced-motion:reduce){
+    .podio .pod, .pod-bloco, .pod-coroa, .pod.pos1 .pod-bloco::after,
+    .pod.pos1 .pod-av, .rank-linha, .rank-linha.eu, .rank-campeao,
+    .rank-info-box{ animation:none !important; }
+    .pod, .rank-linha, .rk-info-btn{ transition:none !important; }
+}

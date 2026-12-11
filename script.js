@@ -3029,12 +3029,6 @@ function abrirOS(id) {
     if (mostrarFotos) {
         h += '<h4>📷 Antes do serviço (' + o.fotos.antes.length + ')</h4>' + grupoFotos(o.id, "antes", o.fotos.antes, podeFoto) +
              '<h4>📷 Depois do serviço (' + o.fotos.depois.length + ')</h4>' + grupoFotos(o.id, "depois", o.fotos.depois, podeFoto);
-        // toque na foto para ver, e aqui a explicação de como ela entra no PDF
-        if ((o.fotos.antes.length + o.fotos.depois.length) && podeCompartilharOS(o)) {
-            h += '<p class="dica" style="margin:0 0 10px"><i class="fa-solid fa-circle-info"></i> ' +
-                 'As fotos entram no PDF do botão <b>Compartilhar PDF</b> (mais abaixo). ' +
-                 '<b>Toque na foto</b> e use "Baixar"/"Salvar imagem" para mandar como imagem solta.</p>';
-        }
     }
 
     if (mostrarFotos) {
