@@ -4008,6 +4008,7 @@ function situacaoMes(ym) {
 }
 
 var rankModo = "semana";
+var rankInfo = false;   // quadro "Como funciona" aberto ou fechado
 var rankMes = "";          // mês escolhido no ranking do mês ("" = mês atual)
 function setRankModo(m) { rankModo = m; renderRanking(); }
 function rankMesAtual() {
@@ -4047,6 +4048,29 @@ function todosOsMeses() {
     return lista;
 }
 
+function toggleRankInfo() {
+    rankInfo = !rankInfo;
+    renderRanking();
+}
+
+/* Quadro com as regras completas do ranking (aberto pelo botão (i)) */
+function rankInfoHTML() {
+    return '<div class="rank-info-box">' +
+        '<b>Pontos por OS finalizada</b>' +
+        '<ul>' +
+        '<li>10 pontos por OS finalizada</li>' +
+        '<li>+5 se a OS foi entregue no prazo</li>' +
+        '<li>+3 com fotos de antes e depois</li>' +
+        '<li>+2 com relatório preenchido (OS designada pelo líder)</li>' +
+        '<li>+5 quando o líder elogia a OS</li>' +
+        '<li><b>Atraso:</b> −2 pontos por dia depois do prazo, até 5 dias por OS (máx. −10). Conta mesmo com a OS ainda aberta.</li>' +
+        '</ul>' +
+        '<p><b>Semana:</b> de segunda a domingo. O ranking recomeça toda segunda-feira. Quem termina em 1º ganha 1 semana vencida.</p>' +
+        '<p><b>Mês:</b> quem termina em 1º é o campeão do mês.</p>' +
+        '<p><b>Empate:</b> vale o maior número de OS finalizadas. Se continuar empatado, a ordem é alfabética. No título da semana, empate em pontos e em OS divide o título.</p>' +
+        '</div>';
+}
+
 function renderRanking() {
     var box = $("rankCard");
     if (!box) return;
@@ -4058,11 +4082,15 @@ function renderRanking() {
     box.style.display = "";
     var medalhas = ["🥇", "🥈", "🥉"];
     var com = r.filter(function (x) { return x.pts > 0; });
-    var h = '<div class="form-titulo"><i class="fa-solid fa-trophy"></i> ' +
+    var h = '<div class="form-titulo rk-cab"><i class="fa-solid fa-trophy"></i> ' +
         (sem ? 'Ranking da semana <small class="conq-cont">' + fmtData(ini).slice(0, 5) + ' a ' + fmtData(addDias(ini, 6)).slice(0, 5) + '</small>'
-             : 'Ranking de ' + nomeMes(mesSel) + (mesSel !== mesAtual() ? ' de ' + mesSel.slice(0, 4) : '')) + '</div>' +
+             : 'Ranking de ' + nomeMes(mesSel) + (mesSel !== mesAtual() ? ' de ' + mesSel.slice(0, 4) : '')) +
+        '<button type="button" class="rk-info-btn' + (rankInfo ? " on" : "") + '" onclick="toggleRankInfo()" aria-label="Como funciona o ranking" aria-expanded="' + (rankInfo ? "true" : "false") + '"><i class="fa-solid fa-circle-info"></i></button>' +
+        '</div>' +
         '<div class="rank-abas"><button type="button" class="' + (sem ? "on" : "") + '" onclick="setRankModo(\'semana\')">Semana</button>' +
         '<button type="button" class="' + (sem ? "" : "on") + '" onclick="setRankModo(\'mes\')">Mês</button></div>';
+
+    if (rankInfo) h += rankInfoHTML();
 
     if (!sem) {
         var ehAtual = mesSel === mesAtual();
@@ -4126,7 +4154,7 @@ function renderRanking() {
     } else {
         h += '<p class="dica" style="margin:12px 0 0">Você está vendo um mês já fechado. Use as setas ou a lista para ver outros meses.</p>';
     }
-    h += '<p class="dica" style="margin:8px 0 0">Pontos: 10 por OS finalizada · +5 no prazo · +3 fotos de antes e depois · +2 relatório · +5 elogio do líder. <b>Atraso tira 2 pontos por dia</b> (até 10 por OS), mesmo com a OS ainda aberta. Toque em alguém para ver as conquistas.</p>';
+    h += '<p class="dica" style="margin:8px 0 0">Toque em alguém para ver as conquistas.</p>';
     box.innerHTML = h;
 }
 

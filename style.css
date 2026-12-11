@@ -3105,6 +3105,17 @@ body.folha-aberta{ overflow:hidden; }
 /* Ranking: perda de pontos por atraso */
 .rk-pen{ color:#D32F2F; font-weight:bold; }
 
+/* Ranking: botão (i) e quadro com as regras */
+.rk-cab{ display:flex; align-items:center; }
+.rk-cab .conq-cont{ margin-left:0; }
+.rk-info-btn{ margin-left:auto; flex:none; width:30px; height:30px; border-radius:50%; border:none; background:#E3F2FD; color:var(--azul); font-size:15px; padding:0; display:flex; align-items:center; justify-content:center; }
+.rk-info-btn i{ margin:0; }
+.rk-info-btn.on{ background:var(--azul); color:#fff; }
+.rank-info-box{ background:#F5F9FF; border:1px solid #DCE8F7; border-radius:12px; padding:12px 14px; margin:0 0 12px; font-size:12.5px; line-height:1.45; color:#37474F; }
+.rank-info-box b{ color:var(--azul); }
+.rank-info-box ul{ margin:6px 0 8px 18px; padding:0; }
+.rank-info-box p{ margin:6px 0 0; }
+
 
 /* Botão "Acesso do DEV" na tela de login — hoje ESCONDIDO (display:none no HTML):
    o Portão do DEV abre com 20 toques no logo da empresa. */
