@@ -597,8 +597,10 @@ function abrirContratar() {
             'O aplicativo libera assim que você digitar o código.</p>' +
         (soDigitos ? '<a class="btn-pri cheio" style="margin-top:0" href="https://wa.me/55' + soDigitos +
             '" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Falar com o DEV para contratar</a>' : "") +
-        '<button class="btn-sec cheio" onclick="fecharOS();licPedirCodigo()"><i class="fa-solid fa-key"></i> Já recebi o código</button>' +
-        '<div class="sheet-acoes"><button class="btn-sec" onclick="fecharOS()">Fechar</button></div>' +
+        '<div class="sheet-acoes" style="margin-top:10px">' +
+            '<button class="btn-sec" onclick="fecharOS();licPedirCodigo()"><i class="fa-solid fa-key"></i> Já recebi o código</button>' +
+            '<button class="btn-sec" onclick="fecharOS()">Fechar</button>' +
+        '</div>' +
         '<p class="dica" style="margin:12px 0 0">Licença atual: ' +
             (l && l.ate ? 'até <b>' + fmtData(l.ate) + '</b>' + (licDiasRestantes() >= 0 ? ' (faltam ' + licDiasRestantes() + ' dias)' : ' (vencida)') : '<b>não ativada</b>') +
         '</p>';
