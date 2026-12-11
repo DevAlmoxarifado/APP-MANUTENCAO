@@ -52,6 +52,15 @@ function equipContarFaltas(q) {
     return n;
 }
 
+// Tira o aviso de erro assim que o usuário corrige o campo
+function limparErroAoMudar(campoId, bordaId) {
+    var c = $(campoId), b = $(bordaId);
+    if (!c || !b) return;
+    var tira = function () { b.classList.remove("invalido"); };
+    c.addEventListener("input", tira);
+    c.addEventListener("change", tira);
+}
+
 function abrirFolha(h) {
     $("sheet").innerHTML = h;
     $("overlay").classList.add("on");
@@ -275,6 +284,8 @@ function formComp(pid) {
         '<button class="btn-pri cad-salvar" onclick="salvarComp(' + (p ? p.id : "null") + ')"><i class="fa-solid fa-check"></i> Salvar</button>' +
     '</div>';
     abrirFolha(h);
+    limparErroAoMudar("eqPecaSel", "cEqPeca");
+    limparErroAoMudar("eqPecaQtd", "cEqQtd");
 }
 
 function salvarComp(pid) {
@@ -382,12 +393,13 @@ function lerEquipCampos() {
 }
 
 function equipCaixaImg(tipo, rotulo, src) {
-    return '<div class="eq-caixa' + (src ? " tem" : "") + '" onclick="escolherImagemEquip(\'' + tipo + '\', null)">' +
+    return '<div class="cad-foto-box' + (src ? " tem" : "") + '" onclick="escolherImagemEquip(\'' + tipo + '\', null)">' +
         (src
             ? '<img src="' + esc(src) + '" alt="' + rotulo + '">' +
-              '<span class="eq-caixa-troca">Trocar</span>' +
-              '<button type="button" class="eq-x" onclick="event.stopPropagation();removerImagemEquip(\'' + tipo + '\')" aria-label="Remover"><i class="fa-solid fa-xmark"></i></button>'
-            : '<i class="fa-solid fa-camera"></i><b>' + rotulo + '</b><small>Toque para escolher</small>') +
+              '<span class="cad-foto-troca"><i class="fa-solid fa-camera"></i> Trocar</span>' +
+              '<button type="button" class="cad-foto-x" onclick="event.stopPropagation();removerImagemEquip(\'' + tipo + '\')" aria-label="Remover"><i class="fa-solid fa-xmark"></i></button>'
+            : '<span class="cad-foto-mais"><i class="fa-solid fa-camera"></i></span>' +
+              '<b>' + rotulo + '</b><small>Toque para escolher ou tirar uma foto</small>') +
     '</div>';
 }
 
@@ -415,11 +427,11 @@ function formEquip(id, rascunho) {
         '<div class="cad-cab-tx"><h2>' + (q ? "Editar equipamento" : "Novo equipamento") + '</h2>' +
         '<small>' + (q ? esc(q.nome) : "Cadastro de máquinas") + '</small></div></div>' +
 
-        '<div class="cad-sec"><div class="cad-sec-t"><span class="cad-ic"><i class="fa-solid fa-camera"></i></span>Foto e desenho explodido</div>' +
-            '<div class="eq-fotos">' +
-                equipCaixaImg("foto", "Foto", t.foto) +
-                equipCaixaImg("desenho", "Desenho explodido", t.desenho) +
-            '</div>' +
+        '<div class="cad-sec"><div class="cad-sec-t"><span class="cad-ic"><i class="fa-solid fa-camera"></i></span>Foto do equipamento</div>' +
+            equipCaixaImg("foto", "Foto do equipamento", t.foto) +
+        '</div>' +
+        '<div class="cad-sec"><div class="cad-sec-t"><span class="cad-ic"><i class="fa-solid fa-diagram-project"></i></span>Desenho explodido</div>' +
+            equipCaixaImg("desenho", "Desenho explodido", t.desenho) +
             '<p class="dica" style="margin:8px 0 0">O desenho serve para marcar onde fica cada peça.</p>' +
         '</div>' +
 
@@ -440,6 +452,7 @@ function formEquip(id, rascunho) {
     '</div>';
 
     abrirFolha(h);
+    limparErroAoMudar("eqNome", "cEqNome");
     if (!q) { var tn = $("eqNome"); if (tn) tn.focus(); }
 }
 
@@ -485,6 +498,7 @@ function salvarEquip(id) {
     var q = id ? equipDe(id) : null;
     if (id && !q) return;
     var c = lerEquipCampos();
+    $("cEqNome").classList.remove("invalido");
     if (!c.nome) {
         $("cEqNome").classList.add("invalido");
         $("eqNome").focus();
