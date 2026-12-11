@@ -3105,6 +3105,21 @@ body.folha-aberta{ overflow:hidden; }
 /* Ranking: perda de pontos por atraso */
 .rk-pen{ color:#D32F2F; font-weight:bold; }
 
+/* Confirmação da licença liberada */
+.lic-ok{ position:fixed; inset:0; z-index:10060; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.45); animation:licFade .25s ease both; transition:opacity .3s ease; }
+.lic-ok.saindo{ opacity:0; }
+.lic-ok-card{ position:relative; overflow:hidden; width:100%; max-width:320px; text-align:center; padding:28px 22px 22px; border-radius:22px; background:#fff; color:#263238; box-shadow:0 18px 40px rgba(0,0,0,.3); animation:licPop .5s cubic-bezier(.2,1.4,.4,1) both; }
+.lic-ok-card > *:not(.confete){ position:relative; z-index:1; }
+.lic-ok-check{ font-size:64px; line-height:1; color:var(--verde); margin-bottom:8px; animation:licCheck .7s ease .2s both; }
+.lic-ok-card > b{ display:block; font-size:20px; color:var(--azul); }
+.lic-ok-card > small{ display:block; font-size:14px; line-height:1.4; margin-top:6px; color:var(--cinza); }
+.lic-ok-card > small b{ display:inline; font-size:14px; color:#263238; }
+.lic-ok-dica{ display:block; margin-top:14px; font-size:12px; color:var(--cinza); }
+@keyframes licFade{ from{ opacity:0; } to{ opacity:1; } }
+@keyframes licPop{ from{ opacity:0; transform:scale(.6) translateY(20px); } to{ opacity:1; transform:none; } }
+@keyframes licCheck{ 0%{ transform:scale(0) rotate(-90deg); } 70%{ transform:scale(1.2) rotate(8deg); } 100%{ transform:scale(1) rotate(0); } }
+@media (prefers-reduced-motion:reduce){ .lic-ok, .lic-ok-card, .lic-ok-check{ animation:none !important; } }
+
 /* Liberar sem código: campo de dias + botão */
 .dev-dias{ display:grid; gap:4px; }
 .dev-dias .campo{ margin-bottom:8px; }

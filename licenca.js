@@ -811,13 +811,37 @@ function devLicSalvarContato() {
     toast("Contato salvo ✔");
 }
 
+/* Confirmação visual: cartão com check animado, data de validade e confete */
+function licMostrarSucesso(dias) {
+    var antigo = document.getElementById("licOk");
+    if (antigo) antigo.remove();
+    var l = licDados() || {};
+    var fim = l.ate ? fmtData(l.ate) : "";
+    var d = document.createElement("div");
+    d.id = "licOk";
+    d.className = "lic-ok";
+    d.innerHTML = '<div class="lic-ok-card">' + confeteHTML() +
+        '<div class="lic-ok-check"><i class="fa-solid fa-circle-check"></i></div>' +
+        '<b>Licença liberada!</b>' +
+        '<small>' + dias + (dias === 1 ? " dia liberado" : " dias liberados") + ' · válida até <b>' + esc(fim) + '</b></small>' +
+        '<span class="lic-ok-dica">Toque para fechar</span></div>';
+    function fechar() {
+        if (!d.parentNode) return;
+        d.classList.add("saindo");
+        setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 300);
+    }
+    d.onclick = fechar;
+    document.body.appendChild(d);
+    setTimeout(fechar, 4500);
+}
+
 function devLicLiberarDias() {
     if (!ehDev()) return;
     var campo = document.getElementById("devLicDias");
     var dias = Math.floor(Number(campo && campo.value));
     if (!(dias >= 1 && dias <= 3650)) { toast("Digite de 1 a 3650 dias"); return; }
     licLiberarDireto(dias);
-    toast("Licença liberada por " + dias + (dias === 1 ? " dia" : " dias") + " ✔");
+    licMostrarSucesso(dias);
     try { abrirDevLicencas(); } catch (e) {}
 }
 
