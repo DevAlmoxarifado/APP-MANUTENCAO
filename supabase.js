@@ -12,7 +12,7 @@
 var SB_URL = "https://cdlxrucwybjgnrqmfdvf.supabase.co";
 var SB_KEY = "sb_publishable_tzVvSpi0c43fvZfm8InA-Q_27GR-cgZ";
 var SB_BUCKET = "fotos";
-var SB_VERSAO = 8;   // sobe quando este arquivo mudar (aparece em Dados e backup)
+var SB_VERSAO = 9;   // sobe quando este arquivo mudar (aparece em Dados e backup)
 
 /* ==========================================
    BANCO ESCOLHIDO NO APP (Perfil > Dados > Trocar o banco de dados)
@@ -628,8 +628,18 @@ async function sbEnviarTabelas() {
                 lote.forEach(function (x) { sbSnap[t][x.id] = JSON.stringify(x.data); });
             }
             if (apagar.length) {
-                var d = await sbChamar(function () { return sb.from(t).delete().in("id", apagar); });
+                var d = await sbChamar(function () { return sb.from(t).delete().in("id", apagar).select("id"); });
                 if (d.error) throw d.error;
+                // Sem a política de DELETE no Supabase (RLS), o banco responde "ok" mas não
+                // apaga nada: a OS voltava na leitura seguinte. Confere se sumiu de verdade.
+                if (!Array.isArray(d.data) || d.data.length < apagar.length) {
+                    var resto = await sbChamar(function () { return sb.from(t).select("id").in("id", apagar); });
+                    if (!resto.error && Array.isArray(resto.data) && resto.data.length) {
+                        var errD = new Error("O banco não permitiu excluir (falta a permissão de DELETE na tabela " + t + "): rode o supabase.sql");
+                        errD.code = "SB_SEM_DELETE";
+                        throw errD;
+                    }
+                }
             }
             sbSnap[t] = atual;
         } catch (e) {
