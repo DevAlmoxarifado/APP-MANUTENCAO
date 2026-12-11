@@ -315,9 +315,9 @@ function licAtivar(codigo) {
 }
 
 // O DEV libera o app do cliente por dentro (sem código) — útil em teste
-function licLiberarDireto(meses) {
+function licLiberarDireto(dias) {
     if (!ehDev()) { toast("Só o DEV libera a licença"); return; }
-    meses = Math.max(1, Math.min(12, Number(meses) || 1));
+    dias = Math.max(1, Math.min(3650, Math.floor(Number(dias)) || 1));
     var l = licDados() || {};
     var hojeD = dataDe(hoje());
     var base = hojeD;
@@ -326,8 +326,9 @@ function licLiberarDireto(meses) {
         if (fim > hojeD) base = fim;
     }
     empresa.licenca = {
-        ate: iso(new Date(base.getTime() + meses * LIC_DIAS_MES * 86400000)),
-        meses: meses,
+        ate: iso(new Date(base.getTime() + dias * 86400000)),
+        meses: 0,
+        dias: dias,
         seq: l.seq || 0,
         desde: l.desde || hoje(),
         ativada: hoje(),
@@ -537,7 +538,7 @@ function renderLicenca() {
 
     var barra = "";
     if (dataFim && s !== "sem") {
-        var total = emTeste ? LIC_TESTE_DIAS : Math.max(1, (Number(l && l.meses) || 1) * LIC_DIAS_MES);
+        var total = emTeste ? LIC_TESTE_DIAS : (l && l.dias && !l.meses ? l.dias : Math.max(1, (Number(l && l.meses) || 1) * LIC_DIAS_MES));
         var pct = Math.max(0, Math.min(100, Math.round((Math.max(0, d) / total) * 100)));
         barra = '<div class="lic-barra ' + cor + '"><i style="width:' + pct + '%"></i></div>';
     }
@@ -551,7 +552,7 @@ function renderLicenca() {
             ? '<p class="dica" style="margin:8px 0 12px">Teste começou em ' + fmtData(u.teste.de) +
               '. Depois dele o aplicativo só abre com uma licença.</p>'
             : (l && l.ate ? '<p class="dica" style="margin:8px 0 12px">Última ativação: ' + fmtData(l.ativada || l.desde) +
-                (l.meses ? ' · ' + l.meses + (l.meses === 1 ? ' mês' : ' meses') : '') +
+                (l.meses ? ' · ' + l.meses + (l.meses === 1 ? ' mês' : ' meses') : (l.dias ? ' · ' + l.dias + (l.dias === 1 ? ' dia liberado' : ' dias liberados') : '')) +
                 (l.vezes > 1 ? ' · ' + l.vezes + ' renovações' : '') + '</p>'
                 : '<p class="dica" style="margin:8px 0 12px">Contrate com o DEV e ative o código aqui.</p>')) +
         '<button class="btn-pri cheio" onclick="abrirContratar()"><i class="fa-solid fa-cart-plus"></i> Contratar / renovar licença</button>' +
@@ -688,7 +689,7 @@ function abrirDevLicencas() {
                     ? 'Licença até <b>' + fmtData(l.ate) + '</b> · ' +
                       (d < 0 ? "venceu há " + Math.abs(d) + " dia(s)" : "faltam <b>" + d + " dia(s)</b>") +
                       '<br>' + (l.meses ? l.meses + (l.meses === 1 ? ' mês' : ' meses') + ' contratado(s) · ' : '') +
-                      'valor ' + licPrecoTexto(l.meses || 1) +
+                      (l.dias && !l.meses ? 'liberado sem código' : 'valor ' + licPrecoTexto(l.meses || 1)) +
                       ' · ativações: ' + (l.vezes || 1) + ' · desde ' + fmtData(l.desde || l.ativada)
                     : '<b>Sem licença ativa</b> (cliente bloqueado)') +
                 '<br>Mensalidade: <b>' + licPrecoTexto(1) + '</b> por mês' +
@@ -729,10 +730,9 @@ function abrirDevLicencas() {
         '<div class="dev-bloco">' +
             '<h4><i class="fa-solid fa-unlock"></i> Liberar sem código</h4>' +
             '<p class="dica">Para teste ou quando o cliente já pagou e você está no aparelho dele.</p>' +
-            '<div class="dev-grade">' +
-                '<button class="btn-sec" onclick="devLicLiberar(1)">+1 mês</button>' +
-                '<button class="btn-sec" onclick="devLicLiberar(3)">+3 meses</button>' +
-                '<button class="btn-sec" onclick="devLicLiberar(12)">+12 meses</button>' +
+            '<div class="dev-dias">' +
+                '<label class="campo"><span>Dias</span><input type="number" id="devLicDias" min="1" max="3650" step="1" inputmode="numeric" value="30" placeholder="Ex: 30"></label>' +
+                '<button class="btn-sec cheio" onclick="devLicLiberarDias()"><i class="fa-solid fa-unlock"></i> Liberar</button>' +
             '</div>' +
             '<button class="btn-perigo cheio" style="margin-top:10px" onclick="devLicZerar()"><i class="fa-solid fa-lock"></i> Bloquear (zerar a licença)</button>' +
         '</div>' +
@@ -811,10 +811,13 @@ function devLicSalvarContato() {
     toast("Contato salvo ✔");
 }
 
-function devLicLiberar(meses) {
+function devLicLiberarDias() {
     if (!ehDev()) return;
-    licLiberarDireto(meses);
-    toast("Licença liberada por " + meses + (meses === 1 ? " mês" : " meses") + " ✔");
+    var campo = document.getElementById("devLicDias");
+    var dias = Math.floor(Number(campo && campo.value));
+    if (!(dias >= 1 && dias <= 3650)) { toast("Digite de 1 a 3650 dias"); return; }
+    licLiberarDireto(dias);
+    toast("Licença liberada por " + dias + (dias === 1 ? " dia" : " dias") + " ✔");
     try { abrirDevLicencas(); } catch (e) {}
 }
 

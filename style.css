@@ -3105,6 +3105,10 @@ body.folha-aberta{ overflow:hidden; }
 /* Ranking: perda de pontos por atraso */
 .rk-pen{ color:#D32F2F; font-weight:bold; }
 
+/* Liberar sem código: campo de dias + botão */
+.dev-dias{ display:grid; gap:4px; }
+.dev-dias .campo{ margin-bottom:8px; }
+
 /* Ranking: botão (i) e quadro com as regras */
 .rk-cab{ display:flex; align-items:center; }
 .rk-cab .conq-cont{ margin-left:0; }
