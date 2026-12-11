@@ -1159,9 +1159,13 @@ body.lic-bloqueada #login.on{ display:block !important; z-index:10000 !important
 .sheet .btn-desab{ background:#ECEFF1; color:#90A4AE; box-shadow:none; }
 .sheet-acoes.um{ grid-template-columns:1fr; }
 .sheet-acoes + .sheet-acoes{ margin-top:10px; }
-.sheet-acoes.tres{ grid-template-columns:repeat(3,1fr); }
-.sheet-acoes.tres button{ padding:12px 6px; font-size:14px; min-width:0; }
+
+/* Três botões lado a lado (Elogiar, Editar, Excluir) */
+.sheet-acoes.tres{ grid-template-columns:repeat(3,1fr); gap:8px; }
+.sheet-acoes.tres .btn-sec,
+.sheet-acoes.tres .btn-perigo{ padding:12px 4px; font-size:13.5px; margin-top:0; min-width:0; white-space:nowrap; }
 .sheet-acoes.tres i{ margin-right:4px; }
+.sheet-acoes.tres .elogiar{ margin-top:0; }
 
 /* ==========================================
    EQUIPE

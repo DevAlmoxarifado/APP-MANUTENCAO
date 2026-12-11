@@ -3064,14 +3064,24 @@ function abrirOS(id) {
         h += '<h4>✍️ Assinatura do técnico</h4><img class="sig-img" alt="Assinatura" src="' + o.assinatura + '">';
     }
 
-    h += elogioHTML(o, adm);
+    h += elogioHTML(o, adm, true);
 
     if (adm) {
-        var elogiar = elogiarBtnHTML(o);
-        var lblExcluir = (o.origem === "designada" || elogiar) ? "Excluir" : "Excluir relatório";
-        h += '<div class="sheet-acoes' + (elogiar ? ' tres' : '') + '">' + elogiar +
-             '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
-             '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> ' + lblExcluir + '</button></div>';
+        var bElogio = elogioBotaoOS(o);
+        if (bElogio) {
+            // Elogiar, Editar e Excluir lado a lado
+            h += '<div class="sheet-acoes tres">' + bElogio +
+                 '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
+                 '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> Excluir</button></div>';
+        } else if (o.origem === "designada") {
+            h += '<div class="sheet-acoes">' +
+                 '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
+                 '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> Excluir</button></div>';
+        } else {
+            h += '<div class="sheet-acoes">' +
+                 '<button class="btn-sec" onclick="editarOS(' + o.id + ')"><i class="fa-solid fa-pen"></i> Editar</button>' +
+                 '<button class="btn-perigo" onclick="excluirOS(' + o.id + ')"><i class="fa-solid fa-trash"></i> Excluir relatório</button></div>';
+        }
     } else if (o.origem === "designada") {
         if (souEu && o.status === "aguardando") {
             h += '<div class="sheet-acoes um"><button class="btn-pri" onclick="aceitarOS(' + o.id + ')"><i class="fa-solid fa-circle-check"></i> Aceitar OS</button></div>';
@@ -4638,7 +4648,7 @@ function mostrarConquista() {
 /* ----- Elogio do líder ----- */
 var ELOGIOS = ["Ótimo trabalho! 👏", "Muito caprichoso 🔧", "Resolveu rápido ⚡", "Excelente documentação 📸", "Valeu pela ajuda 🤝"];
 
-function elogioHTML(o, adm) {
+function elogioHTML(o, adm, semBotao) {
     if (o.status !== "final") return "";
     var t = userPorId(o.tecId);
     if (!t || t.papel !== "tecnico") return "";
@@ -4647,14 +4657,15 @@ function elogioHTML(o, adm) {
             '<div class="elogio-tx"><small>Elogio de ' + esc(nomeDe(o.elogio.de)) + '</small><b>' + esc(o.elogio.msg) + '</b></div>' +
             (adm ? '<button class="elogio-ed" onclick="abrirElogio(' + o.id + ')" aria-label="Alterar elogio"><i class="fa-solid fa-pen"></i></button>' : "") + '</div>';
     }
-    return "";
+    return (adm && !semBotao) ? '<button class="btn-sec cheio elogiar" onclick="abrirElogio(' + o.id + ')"><i class="fa-solid fa-star"></i> Elogiar ' + esc(t.nome) + '</button>' : "";
 }
 
-function elogiarBtnHTML(o) {
-    if (!ehAdmin() || o.status !== "final" || o.elogio) return "";
+/* Botão Elogiar para a linha de ações da OS (mesma linha de Editar e Excluir) */
+function elogioBotaoOS(o) {
+    if (o.status !== "final" || o.elogio) return "";
     var t = userPorId(o.tecId);
     if (!t || t.papel !== "tecnico") return "";
-    return '<button class="btn-sec" onclick="abrirElogio(' + o.id + ')"><i class="fa-solid fa-star"></i> Elogiar</button>';
+    return '<button class="btn-sec elogiar" onclick="abrirElogio(' + o.id + ')"><i class="fa-solid fa-star"></i> Elogiar</button>';
 }
 
 function abrirElogio(id) {
