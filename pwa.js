@@ -275,45 +275,24 @@ function pwaAtualizarAgora() {
 ========================================== */
 function abrirStatusApp() {
     if (typeof user !== "function" || !user()) return;
-    var ok = typeof sbOnline !== "undefined" && sbOnline;
-    var semLib = (typeof sb === "undefined") || !sb;
-    var rtOk = (typeof sbRtOk === "undefined") ? null : sbRtOk;
-    var ultimo = (typeof sbUltimoEnvio === "number" && sbUltimoEnvio) ? fmtTs(sbUltimoEnvio) : "—";
-    var pend = 0;
-    try { pend = (typeof sbPendentes === "function") ? sbPendentes() : 0; } catch (e) { pend = 0; }
-
+    var conectado = !!(typeof sbOnline !== "undefined" && sbOnline) && !((typeof sb === "undefined") || !sb);
     var nova = pwaVersaoDiferente();
 
-    function linha(ok, titulo, detalhe) {
+    function linha(ok, titulo) {
         return '<div class="conf-linha ' + (ok ? "ok" : "ruim") + '">' +
             '<i class="fa-solid ' + (ok ? "fa-circle-check" : "fa-circle-exclamation") + '"></i>' +
-            '<div><b>' + titulo + '</b><small>' + detalhe + '</small></div></div>';
+            '<div><b>' + titulo + '</b></div></div>';
     }
 
+    var acoes = '';
+    if (nova) acoes += '<button class="btn-pri" onclick="pwaAtualizarAgora()"><i class="fa-solid fa-cloud-arrow-down"></i> Atualizar</button>';
+    if (!conectado) acoes += '<button class="btn-sec" onclick="testarConexao()"><i class="fa-solid fa-plug-circle-check"></i> Testar</button>';
+    acoes += '<button class="' + (nova ? "btn-sec" : "btn-pri") + '" onclick="fecharOS()">Fechar</button>';
+
     var h = '<div class="sheet-alca"></div><h2>Atualizações e conexão</h2>' +
-
-        '<div class="form-titulo" style="margin-top:0"><i class="fa-solid fa-mobile-screen-button"></i> Versão do app</div>' +
-        (nova
-            ? linha(false, "Versão nova disponível", "Seu app está em " + pwaVersaoRodando + " e já existe a " + pwaVersaoServidor + ".") +
-              '<button class="btn-pri cheio" onclick="pwaAtualizarAgora()"><i class="fa-solid fa-cloud-arrow-down"></i> Baixar atualização agora</button>' +
-              '<p class="dica">Depois de atualizar, o app fecha e abre sozinho. Demora alguns segundos.</p>'
-            : linha(true, "Seu app está atualizado", pwaVersaoRodando ? "Versão instalada: " + pwaVersaoRodando + "." : "Versão não informada pelo navegador.")) +
-
-        '<div class="form-titulo"><i class="fa-solid fa-cloud-arrow-up"></i> Sincronização</div>' +
-        linha(!semLib, semLib ? "Supabase não carregou" : "Conectado ao banco",
-              semLib ? "Sem internet ou bloqueio do aparelho. As OS ficam salvas aqui até conseguir." : "Endereço e chave do banco estão corretos.") +
-        linha(ok, ok ? "Dados sincronizados" : "Ainda não sincronizado",
-              ok ? "Último envio: " + ultimo + ". Nada pendente."
-                 : "Os dados continuam salvos neste aparelho e sobem quando a internet voltar.") +
-        (pend ? linha(false, pend + (pend === 1 ? " OS ainda neste aparelho" : " OS ainda neste aparelho"),
-              "Aguardando envio. Toque em Testar agora para enviar já.") : "") +
-        linha(rtOk, rtOk === null ? "Aviso ao vivo: testando" : (rtOk ? "Aviso ao vivo ligado" : "Aviso ao vivo desligado"),
-              rtOk ? "As OS dos colegas aparecem em segundos." : "Sem aviso instantâneo: o app busca as novidades a cada minuto.") +
-
-        '<div class="sheet-acoes" style="margin-top:14px">' +
-            '<button class="btn-sec" onclick="testarConexao()"><i class="fa-solid fa-plug-circle-check"></i> Testar agora</button>' +
-            '<button class="btn-pri" onclick="fecharOS()">Fechar</button>' +
-        '</div>';
+        linha(!nova, nova ? "App desatualizado" : "App atualizado") +
+        linha(conectado, conectado ? "Conectado ao banco" : "Sem conexão com o banco") +
+        '<div class="sheet-acoes" style="margin-top:14px">' + acoes + '</div>';
 
     var folha = document.getElementById("sheet");
     if (!folha) return;
