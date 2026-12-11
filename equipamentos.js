@@ -71,6 +71,25 @@ function abrirFolha(h) {
     document.body.classList.add("folha-aberta");
 }
 
+/* Ajusta o quadro do desenho para a imagem inteira caber na tela (sem rolar),
+   mantendo a proporção. As marcas ficam certas porque o quadro tem o tamanho exato da imagem. */
+function ajustarDesenhoEquip(img) {
+    var box = img && img.parentNode;
+    if (!box || !img.naturalWidth || !img.naturalHeight) return;
+    var pai = box.parentNode;
+    var larg = (pai && pai.clientWidth) || box.clientWidth || 300;
+    var altMax = Math.max(220, window.innerHeight * (box.classList.contains("marcando") ? 0.8 : 0.68));
+    var w = Math.min(larg, altMax * (img.naturalWidth / img.naturalHeight), img.naturalWidth);
+    box.style.width = Math.round(w) + "px";
+}
+
+function reajustarDesenhosEquip() {
+    var l = document.querySelectorAll(".eq-desenho img");
+    for (var i = 0; i < l.length; i++) ajustarDesenhoEquip(l[i]);
+}
+window.addEventListener("resize", reajustarDesenhosEquip);
+window.addEventListener("orientationchange", function () { setTimeout(reajustarDesenhosEquip, 250); });
+
 function verDesenhoEquip(id) {
     var q = equipDe(id);
     if (q && q.desenho) verFoto(q.desenho);
@@ -155,7 +174,7 @@ function renderEquipFicha() {
     }
     if (q.desenho) {
         h += '<div class="eq-desenho' + (equipMarcando ? " marcando" : "") + '" onclick="marcarNoDesenho(event)">' +
-            '<img src="' + esc(q.desenho) + '" alt="Desenho explodido" draggable="false">' +
+            '<img src="' + esc(q.desenho) + '" alt="Desenho explodido" draggable="false" onload="ajustarDesenhoEquip(this)">' +
             pecas.filter(function (p) { return p.x != null && p.y != null; }).map(function (p) {
                 var s = equipSituacao(p);
                 var mk = s.cls === "off" ? "falta" : (s.cls === "baixo" ? "pend" : "ok");
